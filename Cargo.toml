@@ -1,6 +1,7 @@
 [workspace]
 members = [
     "crates/common",
+    "crates/uu-proto",
     "crates/uu-crypto",
 ]
 resolver = "2"
@@ -18,7 +19,13 @@ license = "GPL-3.0-only"
 version = "0.1.0"
 
 [workspace.dependencies]
+bytes = "1"
 hex = "0.4"
 md-5 = "0.10"
+prost = "0.14"
+prost-build = "0.14"
 rc2 = "0.9"
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+thiserror = "2"
+tokio-util = { version = "0.7", features = ["rt", "codec"] }

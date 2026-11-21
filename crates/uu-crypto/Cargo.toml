@@ -10,4 +10,4 @@ ecb = { version = "0.2.1", features = ["alloc"] }
 hex.workspace = true
 md-5.workspace = true
 rc2.workspace = true
-thiserror = "2"
+thiserror.workspace = true

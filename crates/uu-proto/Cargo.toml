@@ -1,0 +1,17 @@
+[package]
+name = "uu-proto"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+bytes.workspace = true
+prost.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio-util.workspace = true
+uu-crypto = { path = "../uu-crypto" }
+
+[build-dependencies]
+prost-build.workspace = true
