@@ -8,3 +8,69 @@ message ProxyPacket {
   optional bytes encrypted = 3;
 }
 
+message Timestamp {
+  optional uint64 seconds = 1;
+  optional uint64 microseconds = 2;
+}
+
+message Device {
+  optional uint32 ip = 1;
+  optional string mac = 2;
+  optional string hostname = 3;
+  optional string type = 4;
+  optional bool online = 5;
+  optional Timestamp timestamp = 6;
+}
+
+message DeviceList {
+  optional string mid = 1;
+  repeated Device devices = 2;
+  optional Timestamp timestamp = 3;
+  optional string router_type = 4;
+  optional string router_mac = 5;
+}
+
+message CheckBound {
+  optional string rid = 1;
+  optional string router_type = 2;
+  optional string router_mac = 3;
+  optional string model = 4;
+  optional string version = 6;
+}
+
+message Connect {
+  optional string mid = 1;
+  optional string type = 2;
+  optional string sn = 3;
+  optional string version = 4;
+  optional string name = 5;
+  optional string model = 6;
+  optional uint32 firmware_version_code = 7;
+  optional string firmware_version_name = 8;
+  optional string ssid = 9;
+  optional string device_type = 10;
+  optional string whoami = 11;
+  optional string plugin_type = 14;
+  optional string real_sn = 15;
+  optional string firmware_type = 16;
+  optional string router_info = 17;
+  optional uint32 wan_ip = 18;
+  optional uint32 wan_port_speed = 19;
+  optional string debug_whoami_ip = 20;
+}
+
+message Echo {
+  optional string mid = 1;
+  optional string text = 2;
+  optional string router_type = 3;
+  optional string router_mac = 4;
+  optional Timestamp timestamp = 5;
+}
+
+message CheckBoundReply {
+  optional string rid = 1;
+  optional bool is_bound = 2;
+  optional string msg = 3;
+  repeated string envs = 4;
+}
+
