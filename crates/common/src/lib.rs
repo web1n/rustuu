@@ -2,6 +2,7 @@ mod config;
 mod models;
 mod settings;
 
+pub use config::{AppPreferences, RouterSettings, DEFAULT_MIXED_PROXY_PORT};
 pub use models::{
     AccelerationPhase, AccelerationStatus, AccountServiceState, AppStatus, ConnectionState,
     ProxyInfo, RouterInfo,
