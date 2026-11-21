@@ -107,3 +107,71 @@ impl<T: SettingValue> Setting<T> {
         (self.valid)(value).map_err(|message| format!("{}: {message}", self.metadata.label))
     }
 }
+
+fn no_validation<T>(_: &T) -> Result<(), String> {
+    Ok(())
+}
+
+fn default_true() -> bool {
+    true
+}
+
+fn default_mixed_proxy_port() -> u16 {
+    DEFAULT_MIXED_PROXY_PORT
+}
+
+fn valid_mixed_proxy_port(value: &u16) -> Result<(), String> {
+    if *value == 0 {
+        Err("must be between 1 and 65535".into())
+    } else {
+        Ok(())
+    }
+}
+
+pub static AUTO_SYSTEM_PROXY: Setting<bool> = Setting::new(
+    SettingMetadata {
+        key: "auto_system_proxy",
+        label: "System proxy",
+        group: "Acceleration Settings",
+        setting_type: SettingType::Boolean,
+        requires_tun: false,
+    },
+    default_true,
+    no_validation::<bool>,
+);
+
+pub static AUTO_TUN: Setting<bool> = Setting::new(
+    SettingMetadata {
+        key: "auto_tun",
+        label: "Enable TUN",
+        group: "Acceleration Settings",
+        setting_type: SettingType::Boolean,
+        requires_tun: true,
+    },
+    default_true,
+    no_validation::<bool>,
+);
+
+pub static MIXED_PROXY_PORT: Setting<u16> = Setting::new(
+    SettingMetadata {
+        key: "mixed_proxy_port",
+        label: "Mixed proxy port",
+        group: "Acceleration Settings",
+        setting_type: SettingType::Number {
+            min: 1,
+            max: u16::MAX,
+        },
+        requires_tun: false,
+    },
+    default_mixed_proxy_port,
+    valid_mixed_proxy_port,
+);
+
+pub fn app_setting_definitions() -> Vec<SettingInfo> {
+    let mut definitions = vec![AUTO_SYSTEM_PROXY.info()];
+    if AUTO_TUN.is_supported() {
+        definitions.push(AUTO_TUN.info());
+    }
+    definitions.push(MIXED_PROXY_PORT.info());
+    definitions
+}
