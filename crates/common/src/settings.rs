@@ -175,3 +175,41 @@ pub fn app_setting_definitions() -> Vec<SettingInfo> {
     definitions.push(MIXED_PROXY_PORT.info());
     definitions
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        app_setting_definitions, SettingDefault, SettingType, AUTO_SYSTEM_PROXY, MIXED_PROXY_PORT,
+    };
+
+    #[test]
+    fn settings_expose_defaults_and_control_types() {
+        let settings = app_setting_definitions();
+        assert_eq!(
+            settings.len(),
+            if cfg!(target_os = "linux") { 3 } else { 2 }
+        );
+        assert_eq!(
+            AUTO_SYSTEM_PROXY.info().default,
+            SettingDefault::Boolean(true)
+        );
+        assert_eq!(
+            MIXED_PROXY_PORT.info().setting_type,
+            SettingType::Number { min: 1, max: 65535 }
+        );
+        assert!(MIXED_PROXY_PORT.validate(&0).is_err());
+        assert!(MIXED_PROXY_PORT.validate(&11451).is_ok());
+    }
+
+    #[test]
+    fn setting_definitions_serialize_as_frontend_schema() {
+        let port = serde_json::to_value(MIXED_PROXY_PORT.info()).unwrap();
+        assert_eq!(port["key"], "mixed_proxy_port");
+        assert_eq!(port["default"], 11451);
+        assert_eq!(port["setting_type"]["kind"], "number");
+        assert_eq!(port["setting_type"]["min"], 1);
+        assert_eq!(port["setting_type"]["max"], 65535);
+        assert!(port.get("restart_required").is_none());
+        assert!(port.get("requires_tun").is_none());
+    }
+}

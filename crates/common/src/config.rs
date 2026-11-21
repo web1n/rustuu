@@ -47,3 +47,54 @@ fn default_auto_tun() -> bool {
 fn default_mixed_proxy_port() -> u16 {
     MIXED_PROXY_PORT.default_value()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{AppPreferences, RouterSettings, DEFAULT_MIXED_PROXY_PORT};
+
+    #[test]
+    fn legacy_settings_load_without_profile_cache() {
+        let settings: RouterSettings =
+            serde_json::from_str(r#"{"router_mac":"aa:bb:cc:dd:ee:ff","sess":"sess"}"#).unwrap();
+        assert_eq!(settings.router_mac.as_deref(), Some("aa:bb:cc:dd:ee:ff"));
+        assert_eq!(settings.sess.as_deref(), Some("sess"));
+        assert_eq!(settings.account, None);
+        assert_eq!(settings.avatar, None);
+        assert!(settings.preferences.auto_system_proxy);
+        assert!(settings.preferences.auto_tun);
+        assert_eq!(
+            settings.preferences.mixed_proxy_port,
+            DEFAULT_MIXED_PROXY_PORT
+        );
+        let value = serde_json::to_value(&settings).unwrap();
+        assert_eq!(value["auto_system_proxy"], true);
+        assert_eq!(value["auto_tun"], true);
+    }
+
+    #[test]
+    fn profile_cache_round_trips_through_settings() {
+        let settings = RouterSettings {
+            router_mac: Some("aa:bb:cc:dd:ee:ff".to_string()),
+            sess: Some("sess".to_string()),
+            account: Some("player".to_string()),
+            avatar: Some("https://example.test/avatar.png".to_string()),
+            preferences: AppPreferences {
+                auto_system_proxy: false,
+                auto_tun: false,
+                mixed_proxy_port: 12345,
+            },
+        };
+        let value = serde_json::to_value(&settings).unwrap();
+        let restored: RouterSettings = serde_json::from_value(value).unwrap();
+        assert_eq!(restored.router_mac.as_deref(), Some("aa:bb:cc:dd:ee:ff"));
+        assert_eq!(restored.sess.as_deref(), Some("sess"));
+        assert_eq!(restored.account.as_deref(), Some("player"));
+        assert!(!restored.preferences.auto_system_proxy);
+        assert!(!restored.preferences.auto_tun);
+        assert_eq!(restored.preferences.mixed_proxy_port, 12345);
+        assert_eq!(
+            restored.avatar.as_deref(),
+            Some("https://example.test/avatar.png")
+        );
+    }
+}
