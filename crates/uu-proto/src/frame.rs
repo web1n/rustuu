@@ -160,3 +160,59 @@ impl FrameCodec {
         self.length_prefixed.buffered_len()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn length_prefixed_codec_handles_fragments_and_multiple_bodies() {
+        let first = encode_length_prefixed(b"one", 64).unwrap();
+        let second = encode_length_prefixed(b"two", 64).unwrap();
+        let mut wire = first.to_vec();
+        wire.extend_from_slice(&second);
+
+        let mut codec = LengthPrefixedCodec::new(64);
+        assert!(codec.feed(&wire[..2]).unwrap().is_empty());
+        assert!(codec.feed(&wire[2..6]).unwrap().is_empty());
+        assert_eq!(
+            codec.feed(&wire[6..]).unwrap(),
+            vec![Bytes::from_static(b"one"), Bytes::from_static(b"two"),]
+        );
+        assert_eq!(codec.buffered_len(), 0);
+    }
+
+    #[test]
+    fn length_prefixed_codec_rejects_oversized_declared_body() {
+        let mut codec = LengthPrefixedCodec::new(3);
+        assert_eq!(
+            codec.feed(&[0, 0, 0, 4]).unwrap_err(),
+            FrameError::LengthOutOfRange(4)
+        );
+    }
+
+    #[test]
+    fn frame_codec_rejects_bodies_shorter_than_the_message_type() {
+        for body_len in 1..4u8 {
+            let mut codec = FrameCodec::new(64);
+            let mut wire = vec![0, 0, 0, body_len];
+            wire.resize(4 + usize::from(body_len), 0);
+            assert_eq!(
+                codec.feed(&wire).unwrap_err(),
+                FrameError::LengthOutOfRange(body_len as usize)
+            );
+        }
+    }
+
+    #[test]
+    fn frame_codec_reuses_length_prefixed_codec_for_message_frames() {
+        let frame = Frame {
+            message_type: 7,
+            body: Bytes::from_static(b"body"),
+        };
+        let encoded = frame.encode(64).unwrap();
+        let mut codec = FrameCodec::new(64);
+        assert_eq!(codec.feed(&encoded[..3]).unwrap(), Vec::new());
+        assert_eq!(codec.feed(&encoded[3..]).unwrap(), vec![frame]);
+    }
+}
