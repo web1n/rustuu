@@ -1,3 +1,4 @@
+pub mod frame;
 
 pub mod generated {
     include!(concat!(env!("OUT_DIR"), "/uu_proto.rs"));
