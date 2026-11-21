@@ -30,6 +30,48 @@ message DeviceList {
   optional string router_mac = 5;
 }
 
+message MacList {
+  optional string list_id = 1;
+  repeated MacOuiEntry entries = 2;
+}
+
+message MacOuiEntry {
+  optional string oui = 1;
+  optional string vendor = 2;
+  optional uint32 flag = 3;
+}
+
+// Type 32 quality report. field 4 is the observed loss value; field 5 is an
+// additional counter whose meaning is not confirmed by the current samples.
+message LatencyStat {
+  optional string mid = 1;
+  repeated LatencyInfo samples = 2;
+  optional string router_type = 3;
+  optional string router_mac = 4;
+}
+
+message LatencyInfo {
+  optional uint32 kind = 1;
+  optional uint32 ip = 2;
+  optional uint64 rtt_us = 3;
+  optional uint64 loss = 4;
+  optional uint64 extra_d = 5;
+}
+
+message ServerPingReport {
+  optional bytes opaque_id = 1;
+  repeated ServerPingSample samples = 2;
+  optional string router_type = 3;
+  optional string router_mac = 4;
+}
+
+message ServerPingSample {
+  optional uint64 value1 = 1;
+  optional uint64 value2 = 2;
+  optional uint64 value3 = 3;
+  optional uint64 value4 = 4;
+}
+
 message CheckBound {
   optional string rid = 1;
   optional string router_type = 2;
