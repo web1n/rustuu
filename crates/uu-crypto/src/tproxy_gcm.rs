@@ -79,3 +79,65 @@ pub fn decrypt(payload: &[u8], key: &[u8; 16]) -> Result<Vec<u8>, TproxyGcmError
         .decrypt(nonce, ciphertext_and_tag)
         .map_err(|_| TproxyGcmError::AuthenticationFailed)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn round_trip_uses_the_confirmed_wire_layout() {
+        let key = [0x11; 16];
+        let iv = [0x22; IV_LEN];
+        let plaintext = b"tproxy-auth";
+
+        let encoded = encrypt_with_iv(plaintext, &key, &iv);
+
+        assert_eq!(encoded[0], IV_LEN as u8);
+        assert_eq!(&encoded[1..1 + IV_LEN], &iv);
+        assert_eq!(encoded.len(), 1 + IV_LEN + plaintext.len() + TAG_LEN);
+        assert_eq!(decrypt(&encoded, &key).unwrap(), plaintext);
+    }
+
+    #[test]
+    fn rejects_invalid_iv_and_wrong_key() {
+        let key = [0x33; 16];
+        let mut invalid_iv = vec![15u8];
+        invalid_iv.extend_from_slice(&[0; IV_LEN + TAG_LEN]);
+        assert!(matches!(
+            decrypt(&invalid_iv, &key),
+            Err(TproxyGcmError::InvalidIvLength { actual: 15, .. })
+        ));
+
+        let encoded = encrypt_with_iv(b"payload", &key, &[0x44; IV_LEN]);
+        assert_eq!(
+            decrypt(&encoded, &[0x55; 16]),
+            Err(TproxyGcmError::AuthenticationFailed)
+        );
+    }
+
+    #[test]
+    fn rejects_empty_truncated_and_tampered_payloads() {
+        let key = [0x33; 16];
+        assert_eq!(decrypt(&[], &key), Err(TproxyGcmError::EmptyPayload));
+
+        for actual in 1..MIN_ENCRYPTED_LEN {
+            let mut truncated = vec![0; actual];
+            truncated[0] = IV_LEN as u8;
+            assert_eq!(
+                decrypt(&truncated, &key),
+                Err(TproxyGcmError::Truncated {
+                    actual,
+                    minimum: MIN_ENCRYPTED_LEN,
+                }),
+                "unexpected result for {actual}-byte payload"
+            );
+        }
+
+        let mut encoded = encrypt_with_iv(b"authenticated", &key, &[0x44; IV_LEN]);
+        encoded[IV_LEN_FIELD_LEN + IV_LEN] ^= 1;
+        assert_eq!(
+            decrypt(&encoded, &key),
+            Err(TproxyGcmError::AuthenticationFailed)
+        );
+    }
+}
