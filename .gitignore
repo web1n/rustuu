@@ -1,0 +1,6 @@
+/target/
+node_modules/
+dist/
+.yarn
+src-tauri/gen/
+src-tauri/resources/rustuu-engine
