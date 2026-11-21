@@ -74,3 +74,17 @@ message CheckBoundReply {
   repeated string envs = 4;
 }
 
+message SniIpKey {
+  optional string ip = 1;
+  optional int32 key = 2;
+}
+
+message BoundUser {
+  optional string mid = 1;
+  optional uint32 acced_num = 2;
+  optional int32 sni_encrypt_port_offset = 6;
+  repeated SniIpKey sni_ip_keys = 7;
+  repeated string pre_acc_domains = 8;
+  optional string pre_acc_extra = 9;
+  optional bool is_bound = 11;
+}
