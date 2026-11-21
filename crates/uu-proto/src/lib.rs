@@ -1,5 +1,6 @@
 pub mod frame;
 pub mod proxy_packet;
+pub mod tproxy_auth;
 pub mod tproxy_frame;
 pub mod tproxy_header;
 
