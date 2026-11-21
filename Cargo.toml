@@ -1,6 +1,7 @@
 [workspace]
 members = [
     "crates/common",
+    "crates/uu-crypto",
 ]
 resolver = "2"
 
@@ -17,4 +18,7 @@ license = "GPL-3.0-only"
 version = "0.1.0"
 
 [workspace.dependencies]
+hex = "0.4"
+md-5 = "0.10"
+rc2 = "0.9"
 serde_json = "1"
