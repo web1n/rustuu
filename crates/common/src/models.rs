@@ -58,3 +58,35 @@ pub enum ConnectionState {
     Reconnecting,
     Disconnected,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{AccelerationPhase, AccelerationStatus, AccountServiceState, ConnectionState};
+    use serde_json::json;
+
+    #[test]
+    fn acceleration_status_serializes_phase() {
+        let value = serde_json::to_value(AccelerationStatus {
+            phase: AccelerationPhase::Starting,
+            game: Some("Steam".to_string()),
+            zone: Some("Japan".to_string()),
+        })
+        .unwrap();
+        assert_eq!(
+            value,
+            json!({"phase": "starting", "game": "Steam", "zone": "Japan"})
+        );
+    }
+
+    #[test]
+    fn connection_state_serializes_for_ui_consumers() {
+        let value = serde_json::to_value(ConnectionState::Reconnecting).unwrap();
+        assert_eq!(value, serde_json::Value::String("reconnecting".to_string()));
+    }
+
+    #[test]
+    fn account_service_state_serializes_for_ui_consumers() {
+        let value = serde_json::to_value(AccountServiceState::Unavailable).unwrap();
+        assert_eq!(value, serde_json::Value::String("unavailable".to_string()));
+    }
+}
