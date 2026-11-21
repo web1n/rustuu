@@ -5,6 +5,24 @@ use tokio_util::codec::{Decoder, LengthDelimitedCodec};
 pub const DEFAULT_MAX_FRAME: usize = 5 * 1024 * 1024;
 pub const LENGTH_PREFIX_LEN: usize = 4;
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Frame {
+    pub message_type: u32,
+    pub body: Bytes,
+}
+
+impl Frame {
+    pub fn encode(&self, max_frame: usize) -> Result<Bytes, FrameError> {
+        let total_length = 4usize
+            .checked_add(self.body.len())
+            .ok_or(FrameError::LengthOverflow)?;
+        let mut body = BytesMut::with_capacity(total_length);
+        body.put_u32(self.message_type);
+        body.extend_from_slice(&self.body);
+        encode_length_prefixed(&body, max_frame)
+    }
+}
+
 pub fn encode_length_prefixed(body: &[u8], max_frame: usize) -> Result<Bytes, FrameError> {
     validate_body_length(body.len(), max_frame)?;
     let capacity = LENGTH_PREFIX_LEN
@@ -104,5 +122,41 @@ impl LengthPrefixedCodec {
 impl Default for LengthPrefixedCodec {
     fn default() -> Self {
         Self::new(DEFAULT_MAX_FRAME)
+    }
+}
+
+#[derive(Debug)]
+pub struct FrameCodec {
+    length_prefixed: LengthPrefixedCodec,
+}
+
+impl Default for FrameCodec {
+    fn default() -> Self {
+        Self::new(DEFAULT_MAX_FRAME)
+    }
+}
+
+impl FrameCodec {
+    pub fn new(max_frame: usize) -> Self {
+        Self {
+            length_prefixed: LengthPrefixedCodec::new(max_frame),
+        }
+    }
+
+    pub fn feed(&mut self, input: &[u8]) -> Result<Vec<Frame>, FrameError> {
+        let bodies = self.length_prefixed.feed(input)?;
+        let mut frames = Vec::with_capacity(bodies.len());
+        for mut body in bodies {
+            if body.len() < 4 {
+                return Err(FrameError::LengthOutOfRange(body.len()));
+            }
+            let message_type = body.get_u32();
+            frames.push(Frame { message_type, body });
+        }
+        Ok(frames)
+    }
+
+    pub fn buffered_len(&self) -> usize {
+        self.length_prefixed.buffered_len()
     }
 }
