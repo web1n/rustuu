@@ -1,6 +1,7 @@
 pub mod frame;
 pub mod proxy_packet;
 pub mod tproxy_frame;
+pub mod tproxy_header;
 
 pub mod generated {
     include!(concat!(env!("OUT_DIR"), "/uu_proto.rs"));
