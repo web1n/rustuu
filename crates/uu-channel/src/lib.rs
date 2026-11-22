@@ -9,6 +9,7 @@ mod stream;
 mod tcp_bridge;
 mod tcp_channel;
 mod tproxy_bridge;
+mod tproxy_udp;
 mod update_sni;
 
 pub use config::{RawConfig, TcpChannelMode};
@@ -25,3 +26,4 @@ pub use tproxy_bridge::{
     TproxyConnectOptions, TproxyLoginEncryption, TproxyTcpBridge, TproxyTcpBridgeReader,
     TproxyTcpBridgeWriter,
 };
+pub use tproxy_udp::TproxyUdpBridge;
