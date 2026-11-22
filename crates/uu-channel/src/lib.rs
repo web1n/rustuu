@@ -8,6 +8,7 @@ mod resolver;
 mod stream;
 mod tcp_bridge;
 mod tcp_channel;
+mod tproxy_bridge;
 mod update_sni;
 
 pub use config::{RawConfig, TcpChannelMode};
@@ -20,3 +21,7 @@ pub use resolver::{
 };
 pub use stream::XorStream;
 pub use tcp_bridge::{UdpTcpBridge, UdpTcpBridgeReader, UdpTcpBridgeWriter};
+pub use tproxy_bridge::{
+    TproxyConnectOptions, TproxyLoginEncryption, TproxyTcpBridge, TproxyTcpBridgeReader,
+    TproxyTcpBridgeWriter,
+};
