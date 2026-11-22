@@ -1,6 +1,7 @@
 use bytes::Bytes;
 use thiserror::Error;
 
+pub use super::tproxy_fallback::TproxyTcpFallbackUdpFrame;
 
 pub const TPROXY_UDP_MC_HEADER_LEN: usize = 21;
 pub const TPROXY_UDP_MC_TS_HEADER_LEN: usize = 23;
@@ -102,3 +103,6 @@ pub enum UdpCodecError {
 mod tproxy_udp;
 
 pub use tproxy_udp::{TproxyUdpDatagram, TproxyUdpPacket};
+
+#[cfg(test)]
+mod tests;
