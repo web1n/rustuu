@@ -3,6 +3,7 @@ pub mod proxy_packet;
 pub mod tproxy_auth;
 pub mod tproxy_frame;
 pub mod tproxy_header;
+pub mod udp_codec;
 
 pub mod generated {
     include!(concat!(env!("OUT_DIR"), "/uu_proto.rs"));
