@@ -3,6 +3,7 @@ members = [
     "crates/common",
     "crates/uu-proto",
     "crates/uu-crypto",
+    "crates/uu-net",
 ]
 resolver = "2"
 
@@ -19,13 +20,21 @@ license = "GPL-3.0-only"
 version = "0.1.0"
 
 [workspace.dependencies]
+async-trait = "0.1"
 bytes = "1"
 hex = "0.4"
+libc = "0.2"
+rtnetlink = "0.24"
+socket2 = { version = "=0.6.5", features = ["all"] }
 md-5 = "0.10"
 prost = "0.14"
 prost-build = "0.14"
 rc2 = "0.9"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+futures = "0.3"
+hickory-resolver = { version = "0.26", default-features = false, features = ["tokio", "https-ring", "webpki-roots"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 thiserror = "2"
 tokio-util = { version = "0.7", features = ["rt", "codec"] }
+tracing = "0.1"

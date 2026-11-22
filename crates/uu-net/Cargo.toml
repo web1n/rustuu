@@ -1,0 +1,18 @@
+[package]
+name = "uu-net"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+libc.workspace = true
+hickory-resolver.workspace = true
+reqwest.workspace = true
+tracing.workspace = true
+tokio = { version = "1", features = ["macros", "net", "io-util", "process", "rt-multi-thread", "sync", "time"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+rtnetlink.workspace = true
+futures.workspace = true
+socket2.workspace = true
