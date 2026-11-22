@@ -98,3 +98,7 @@ pub enum UdpCodecError {
     #[error("TPROXY inner UDP length mismatch: declared {declared}, got {actual}")]
     InnerLengthMismatch { declared: usize, actual: usize },
 }
+
+mod tproxy_udp;
+
+pub use tproxy_udp::{TproxyUdpDatagram, TproxyUdpPacket};
