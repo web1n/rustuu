@@ -5,6 +5,7 @@ pub mod tproxy_fallback;
 pub mod tproxy_frame;
 pub mod tproxy_header;
 pub mod udp_codec;
+pub mod udp_over_tcp;
 
 pub mod generated {
     include!(concat!(env!("OUT_DIR"), "/uu_proto.rs"));
