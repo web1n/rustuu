@@ -4,6 +4,7 @@ mod error;
 mod raw_channel;
 mod raw_open;
 mod stream;
+mod tcp_bridge;
 mod tcp_channel;
 mod update_sni;
 
@@ -11,3 +12,4 @@ pub use config::{RawConfig, TcpChannelMode};
 pub use error::ChannelError;
 pub use raw_channel::RawChannel;
 pub use stream::XorStream;
+pub use tcp_bridge::{UdpTcpBridge, UdpTcpBridgeReader, UdpTcpBridgeWriter};
