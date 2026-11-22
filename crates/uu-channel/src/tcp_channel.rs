@@ -92,3 +92,6 @@ where
         })
         .map(|_| ())
 }
+
+#[cfg(test)]
+mod tests;
