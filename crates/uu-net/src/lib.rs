@@ -1,6 +1,7 @@
 mod dns;
 mod interface;
 mod platform;
+mod tcp;
 
 pub use dns::{
     build_dns_resolver, doh_resolver, host_addresses, host_dns_response, is_local_domain,
@@ -11,3 +12,4 @@ pub use interface::{
     set_egress_resolver, EgressResolver,
 };
 pub use platform::{bind_udp_socket_for, reqwest_client_for_url};
+pub use tcp::{connect_tcp, connect_tcp_addresses};
