@@ -91,3 +91,34 @@ pub(crate) async fn connect_tcp_address(
         )),
     }
 }
+
+/// Builds a reqwest client using the physical interface selected for the URL.
+pub async fn reqwest_client_for_url(
+    mut builder: reqwest::ClientBuilder,
+    url: &str,
+) -> io::Result<reqwest::Client> {
+    let url = reqwest::Url::parse(url)
+        .map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error))?;
+    let host = url
+        .host_str()
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "URL has no host"))?;
+    let port = url
+        .port_or_known_default()
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "URL has no port"))?;
+    let address = crate::resolve_host(host, port)
+        .await?
+        .into_iter()
+        .find_map(|address| match address {
+            SocketAddr::V4(address) => Some(address),
+            SocketAddr::V6(_) => None,
+        })
+        .ok_or_else(|| io::Error::new(io::ErrorKind::AddrNotAvailable, "no IPv4 address"))?;
+    if let Some(interface) = egress_interface_v4(*address.ip()).await? {
+        let interface_name = interface_name(interface)?;
+        builder = builder
+            .resolve(host, SocketAddr::V4(SocketAddrV4::new(*address.ip(), 0)))
+            .interface(&interface_name);
+    }
+
+    builder.build().map_err(io::Error::other)
+}
