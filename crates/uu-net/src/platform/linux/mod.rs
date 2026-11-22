@@ -122,3 +122,6 @@ pub async fn reqwest_client_for_url(
 
     builder.build().map_err(io::Error::other)
 }
+
+#[cfg(test)]
+mod tests;
