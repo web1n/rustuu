@@ -3,6 +3,8 @@ mod codec;
 mod error;
 mod frame;
 
+#[cfg(test)]
+mod tests;
 
 pub use body::{UdpChannelBody, UdpChannelExtension};
 pub use codec::UdpOverTcpCodec;
