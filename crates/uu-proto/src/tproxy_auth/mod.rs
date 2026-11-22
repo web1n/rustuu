@@ -12,3 +12,6 @@ pub use response::{
     decode_auth_response, decode_auth_response_with_key, parse_auth_response, unpack_frame,
     TproxyAuthCapabilities, TproxyAuthResponse, TPROXY_AUTH_RESPONSE_TYPE,
 };
+
+#[cfg(test)]
+mod tests;
