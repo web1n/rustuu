@@ -1,4 +1,5 @@
 mod config;
+mod dns_udp;
 mod dual_raw_channel;
 mod error;
 mod raw_channel;
@@ -9,6 +10,7 @@ mod tcp_channel;
 mod update_sni;
 
 pub use config::{RawConfig, TcpChannelMode};
+pub(crate) use dns_udp::TunneledDnsUdpSocket;
 pub use error::ChannelError;
 pub use raw_channel::RawChannel;
 pub use stream::XorStream;
