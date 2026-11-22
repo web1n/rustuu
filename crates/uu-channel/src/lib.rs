@@ -5,6 +5,7 @@ mod raw_channel;
 mod raw_open;
 mod stream;
 mod tcp_channel;
+mod update_sni;
 
 pub use config::{RawConfig, TcpChannelMode};
 pub use error::ChannelError;
