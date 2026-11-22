@@ -1,8 +1,13 @@
 mod body;
+mod codec;
 mod error;
+mod frame;
+
 
 pub use body::{UdpChannelBody, UdpChannelExtension};
+pub use codec::UdpOverTcpCodec;
 pub use error::UdpOverTcpError;
+pub use frame::UdpOverTcpFrame;
 
 pub const UDP_OVER_TCP_MAX_FRAME: usize = 0x2000;
 pub const UDP_OVER_TCP_HEADER_LEN: usize = 4;
