@@ -8,6 +8,9 @@ use hickory_resolver::proto::rr::{DNSClass, RData, Record, RecordType};
 use uu_proxy::{Backend, Endpoint, ProxyError};
 use uu_tun::TunFlowKey;
 
+mod tcp;
+
+pub(super) use tcp::relay_dns_tcp_flow;
 
 const MAX_DNS_ADDRESSES: usize = 4096;
 const MAX_NAMES_PER_ADDRESS: usize = 8;
