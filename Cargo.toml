@@ -3,6 +3,7 @@ members = [
     "crates/common",
     "crates/uu-proto",
     "crates/uu-crypto",
+    "crates/uu-dataplane",
     "crates/uu-channel",
     "crates/uu-proxy",
     "crates/uu-net",
