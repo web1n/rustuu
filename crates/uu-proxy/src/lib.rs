@@ -3,6 +3,7 @@ mod bridge;
 mod error;
 mod http;
 mod sniff;
+mod socks5;
 mod types;
 
 pub use backend::{Backend, DirectBackend};
