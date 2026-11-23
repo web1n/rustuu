@@ -1,5 +1,7 @@
 mod backend;
+mod bridge;
 mod error;
+mod http;
 mod sniff;
 mod types;
 
