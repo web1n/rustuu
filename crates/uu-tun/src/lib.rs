@@ -4,6 +4,8 @@
 //! privileges. `MemoryPacketDevice` makes packet processing testable on every
 //! host, while `TunDevice` is the OS-backed `tun-rs` adapter.
 
+mod device;
 mod flow;
 
+pub use device::{PacketDevice, TunConfig, TunDevice, TunInterfaceName};
 pub use flow::{FlowTableConfigError, TunFlowKey, TunFlowProtocol, TunFlowTable, TunFlowTarget};
