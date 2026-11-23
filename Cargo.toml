@@ -6,6 +6,7 @@ members = [
     "crates/uu-channel",
     "crates/uu-proxy",
     "crates/uu-net",
+    "crates/uu-tun",
 ]
 resolver = "2"
 
@@ -23,9 +24,11 @@ version = "0.1.0"
 
 [workspace.dependencies]
 async-trait = "0.1"
+etherparse = "0.16"
 ring = "0.17"
 bytes = "1"
 hex = "0.4"
+netstack-smoltcp = "=0.2.5"
 libc = "0.2"
 rtnetlink = "0.24"
 socket2 = { version = "=0.6.5", features = ["all"] }
@@ -46,4 +49,5 @@ thiserror = "2"
 sni-sniff = "0.1.0"
 tokio = { version = "1", features = ["macros", "net", "io-util", "process", "rt-multi-thread", "sync", "time"] }
 tokio-util = { version = "0.7", features = ["rt", "codec"] }
+tun-rs = { version = "2", features = ["async"] }
 tracing = "0.1"

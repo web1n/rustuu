@@ -1,0 +1,22 @@
+[package]
+name = "uu-tun"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+bytes.workspace = true
+futures.workspace = true
+netstack-smoltcp.workspace = true
+rand = "0.8.5"
+serde.workspace = true
+smoltcp = { version = "0.14.0", default-features = false, features = ["std", "log", "medium-ip", "proto-ipv4", "proto-ipv6", "socket-icmp", "socket-tcp"] }
+tokio.workspace = true
+tokio-util.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+tun-rs.workspace = true
+
+[dev-dependencies]
+etherparse.workspace = true
