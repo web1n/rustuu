@@ -14,6 +14,10 @@ use uu_tun::{build_ip_stack, run_packet_io, IpStack, MemoryPacketDevice, PacketD
 
 use super::run_udp_dispatcher;
 
+#[path = "udp_tests/backend_open.rs"]
+mod backend_open;
+#[path = "udp_tests/support.rs"]
+mod support;
 
 struct EchoBackend {
     observed: mpsc::UnboundedSender<(u16, Endpoint)>,
