@@ -152,3 +152,7 @@ pub(super) async fn run_tcp_dispatcher_with_cache(
     while workers.join_next().await.is_some() {}
     result
 }
+
+#[cfg(test)]
+#[path = "tcp_tests.rs"]
+mod tests;
