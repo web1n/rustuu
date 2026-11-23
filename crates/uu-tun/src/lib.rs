@@ -6,6 +6,8 @@
 
 mod device;
 mod flow;
+mod memory;
 
 pub use device::{PacketDevice, TunConfig, TunDevice, TunInterfaceName};
 pub use flow::{FlowTableConfigError, TunFlowKey, TunFlowProtocol, TunFlowTable, TunFlowTarget};
+pub use memory::MemoryPacketDevice;
