@@ -7,6 +7,7 @@
 mod device;
 mod flow;
 mod memory;
+mod tcp_stack;
 
 pub use device::{PacketDevice, TunConfig, TunDevice, TunInterfaceName};
 pub use flow::{FlowTableConfigError, TunFlowKey, TunFlowProtocol, TunFlowTable, TunFlowTarget};
