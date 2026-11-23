@@ -381,3 +381,7 @@ fn flow_table_error(error: FlowTableConfigError) -> io::Error {
         format!("invalid UDP flow table: {error:?}"),
     )
 }
+
+#[cfg(test)]
+#[path = "udp_tests.rs"]
+mod tests;
