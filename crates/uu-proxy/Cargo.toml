@@ -1,0 +1,18 @@
+[package]
+name = "uu-proxy"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+bytes.workspace = true
+fast-socks5.workspace = true
+http-body-util.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+thiserror.workspace = true
+sni-sniff.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+uu-net = { path = "../uu-net" }
