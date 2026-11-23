@@ -292,3 +292,6 @@ fn parse_questions(message: &Message) -> Option<Vec<PendingQuestion>> {
 fn normalize_name(name: String) -> String {
     name.trim_end_matches('.').to_ascii_lowercase()
 }
+
+#[cfg(test)]
+mod tests;
