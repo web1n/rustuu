@@ -95,3 +95,41 @@ async fn handle_mixed(
         http::handle(client, backend).await
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::net::{Ipv4Addr, SocketAddr};
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    use tokio::io::AsyncWriteExt;
+    use tokio::net::{TcpListener, TcpStream};
+    use tokio::sync::oneshot;
+    use tokio::time::timeout;
+
+    use super::{serve, Backend, DirectBackend, Mode};
+
+    #[tokio::test]
+    async fn shutdown_cancels_and_joins_active_proxy_handlers() {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+        let address: SocketAddr = listener.local_addr().unwrap();
+        let (shutdown, shutdown_rx) = oneshot::channel();
+        let serving = tokio::spawn(serve(
+            listener,
+            Arc::new(DirectBackend) as Arc<dyn Backend>,
+            Mode::Http,
+            4,
+            shutdown_rx,
+        ));
+        let mut client = TcpStream::connect(address).await.unwrap();
+        client.write_all(b"GET / HTTP/1.1\r\n").await.unwrap();
+        tokio::time::sleep(Duration::from_millis(25)).await;
+
+        shutdown.send(()).unwrap();
+        timeout(Duration::from_secs(1), serving)
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap();
+    }
+}
