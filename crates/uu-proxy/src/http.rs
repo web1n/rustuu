@@ -206,3 +206,7 @@ fn full_body(body: Bytes) -> HttpBody {
 fn box_error(error: hyper::Error) -> BoxError {
     Box::new(error)
 }
+
+#[cfg(test)]
+#[path = "http/tests.rs"]
+mod tests;
