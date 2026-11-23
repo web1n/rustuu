@@ -171,3 +171,7 @@ fn is_udp_packet(packet: &[u8]) -> Option<bool> {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "stack/tests.rs"]
+mod tests;
