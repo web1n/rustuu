@@ -50,4 +50,59 @@ impl AccountClient {
         Ok(result)
     }
 
+    pub async fn bind_router(
+        &mut self,
+        router_type: &str,
+        router_mac: &str,
+        router_model: &str,
+    ) -> Result<(), AccountError> {
+        let session = self
+            .session
+            .as_deref()
+            .ok_or_else(|| AccountError::Response("account is not logged in".to_string()))?;
+        let result = self
+            .plain_post_with_router_session(
+                "sess",
+                json!({ "type": router_type, "sn": router_mac }),
+                self.router_session.as_deref(),
+            )
+            .await?;
+        let bind_session = result
+            .get("sess")
+            .and_then(Value::as_str)
+            .ok_or_else(|| AccountError::Response("/api/sess has no sess".to_string()))?;
+        self.router_session = Some(bind_session.to_string());
+        let result = self
+            .plain_post(
+                "login-uu-sess",
+                json!({ "uu_sess_id": session, "router_model": router_model }),
+                &[("sess", bind_session)],
+            )
+            .await?;
+        crate::transport::check_ok(&result, "bind router")
+    }
+
+    pub async fn check_router_session(
+        &mut self,
+        router_type: &str,
+        router_sn: &str,
+    ) -> Result<bool, AccountError> {
+        let result = self
+            .plain_post_with_router_session(
+                "sess",
+                json!({ "type": router_type, "sn": router_sn }),
+                self.router_session.as_deref(),
+            )
+            .await?;
+        check_session_status(&result)?;
+        let session = result
+            .get("sess")
+            .and_then(Value::as_str)
+            .ok_or_else(|| AccountError::Response("/api/sess has no sess".to_string()))?;
+        self.router_session = Some(session.to_string());
+        Ok(result
+            .get("uu_logged_in")
+            .and_then(Value::as_bool)
+            .unwrap_or(false))
+    }
 }
