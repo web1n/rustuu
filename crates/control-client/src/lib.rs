@@ -1,10 +1,12 @@
 mod auth;
 mod binding;
+mod catalog;
 mod error;
 mod validation;
 
 pub use auth::LoginResponse;
 pub use binding::{DeviceSelection, RouterBinding, SessionStatus};
+pub use catalog::{GameCatalog, GameOption, SavedSelection, ServerOption, ZoneOption};
 pub use error::ControlClientError;
 
 use uu_account::AccountClient;
