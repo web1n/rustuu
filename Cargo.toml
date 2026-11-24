@@ -8,6 +8,7 @@ members = [
     "crates/uu-proxy",
     "crates/uu-net",
     "crates/uu-tun",
+    "crates/uu-account",
 ]
 resolver = "2"
 
@@ -34,6 +35,7 @@ libc = "0.2"
 rtnetlink = "0.24"
 socket2 = { version = "=0.6.5", features = ["all"] }
 md-5 = "0.10"
+percent-encoding = "2"
 http-body-util = "0.1"
 hyper = { version = "1", features = ["client", "http1", "server"] }
 hyper-util = { version = "0.1", features = ["tokio"] }

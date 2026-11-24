@@ -1,0 +1,20 @@
+[package]
+name = "uu-account"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aes = "0.8"
+base64 = "0.23"
+ecb = { version = "0.1.2", features = ["alloc", "block-padding"] }
+md-5.workspace = true
+percent-encoding.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+uu-net = { path = "../uu-net" }
+
+[dev-dependencies]
+tokio.workspace = true
