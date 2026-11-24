@@ -16,6 +16,10 @@ use super::run_udp_dispatcher;
 
 #[path = "udp_tests/backend_open.rs"]
 mod backend_open;
+#[path = "udp_tests/concurrency.rs"]
+mod concurrency;
+#[path = "udp_tests/limits.rs"]
+mod limits;
 #[path = "udp_tests/support.rs"]
 mod support;
 
