@@ -93,4 +93,47 @@ impl AccountClient {
         GameCatalog::from_response(&result)
     }
 
+    pub async fn router_acc(&self, deviceinfo: Value) -> Result<Value, AccountError> {
+        self.router_post(
+            "acc",
+            json!({
+                "enable_stop_acc": true,
+                "deviceinfo": deviceinfo,
+            }),
+        )
+        .await
+    }
+
+    pub async fn router_stop_acc(&self, deviceinfo: Value) -> Result<Value, AccountError> {
+        self.router_post("stop-acc", json!({ "deviceinfo": deviceinfo }))
+            .await
+    }
+
+    pub async fn router_acc_mode_setting(&self, setting: Value) -> Result<(), AccountError> {
+        let result = self
+            .router_post(
+                "acc-mode-setting",
+                json!({ "acc_mode": "game", "game_mode_setting": [setting] }),
+            )
+            .await?;
+        check_ok(&result, "acc mode setting")
+    }
+
+    pub async fn unbind_router(&self) -> Result<(), AccountError> {
+        let session = self
+            .router_session
+            .as_deref()
+            .ok_or_else(|| AccountError::Response("router session is missing".to_string()))?;
+        let result = self.plain_post_no_body("unbind", session).await?;
+        check_ok(&result, "unbind router")
+    }
+
+    async fn router_post(&self, path: &str, payload: Value) -> Result<Value, AccountError> {
+        let session = self
+            .router_session
+            .as_deref()
+            .ok_or_else(|| AccountError::Response("router session is missing".to_string()))?;
+        self.plain_post_with_router_session(path, payload, Some(session))
+            .await
+    }
 }
