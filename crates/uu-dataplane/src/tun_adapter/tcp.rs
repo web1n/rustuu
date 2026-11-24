@@ -156,3 +156,7 @@ pub(super) async fn run_tcp_dispatcher_with_cache(
 #[cfg(test)]
 #[path = "tcp_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "tcp_stack_tests/mod.rs"]
+mod stack_tests;
