@@ -1,4 +1,8 @@
+mod auth;
 mod error;
+mod validation;
+
+pub use auth::LoginResponse;
 pub use error::ControlClientError;
 
 use uu_account::AccountClient;
