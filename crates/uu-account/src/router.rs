@@ -68,4 +68,29 @@ impl AccountClient {
         Ok(result)
     }
 
+    pub async fn router_game_list(&self, platform: &str) -> Result<Value, AccountError> {
+        let session = self
+            .router_session
+            .as_deref()
+            .ok_or_else(|| AccountError::Response("router session is missing".to_string()))?;
+        let url = format!("{BASE_URL}/api/gamelist");
+        let client = self.http_client_for_url(&url).await?;
+        let result = decode_json(
+            client
+                .get(url)
+                .query(&[("platform", platform)])
+                .headers(router_headers(session)?)
+                .send()
+                .await?,
+        )
+        .await?;
+        check_ok(&result, "game list")?;
+        Ok(result)
+    }
+
+    pub async fn router_game_catalog(&self, platform: &str) -> Result<GameCatalog, AccountError> {
+        let result = self.router_game_list(platform).await?;
+        GameCatalog::from_response(&result)
+    }
+
 }
