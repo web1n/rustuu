@@ -2,6 +2,7 @@ mod catalog;
 mod client;
 mod crypto;
 mod error;
+mod router;
 mod session;
 mod transport;
 
