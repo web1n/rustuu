@@ -115,3 +115,6 @@ impl AccountClient {
         Ok(result)
     }
 }
+
+#[cfg(test)]
+mod tests;
