@@ -132,3 +132,7 @@ pub async fn run_tun_data_plane<D: PacketDevice + 'static>(
     }
     result
 }
+
+#[cfg(test)]
+#[path = "data_plane_tests.rs"]
+mod tests;
