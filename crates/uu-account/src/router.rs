@@ -137,3 +137,43 @@ impl AccountClient {
             .await
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::AccountClient;
+    use crate::AccountError;
+
+    #[tokio::test]
+    async fn router_operations_fail_before_network_when_session_is_missing() {
+        let mut client = AccountClient::new("device-id".to_string());
+
+        assert!(matches!(
+            client.router_userinfo().await,
+            Err(AccountError::Response(message)) if message.contains("router session is missing")
+        ));
+        assert!(matches!(
+            client.router_devices().await,
+            Err(AccountError::Response(message)) if message.contains("router session is missing")
+        ));
+        assert!(matches!(
+            client.router_game_list("pc").await,
+            Err(AccountError::Response(message)) if message.contains("router session is missing")
+        ));
+        assert!(matches!(
+            client.unbind_router().await,
+            Err(AccountError::Response(message)) if message.contains("router session is missing")
+        ));
+        assert!(matches!(
+            client.router_acc(json!({})).await,
+            Err(AccountError::Response(message)) if message.contains("router session is missing")
+        ));
+        assert!(matches!(
+            client
+                .bind_router("openwrt", "aa:bb:cc:dd:ee:ff", "OpenWrt")
+                .await,
+            Err(AccountError::Response(message)) if message.contains("account is not logged in")
+        ));
+    }
+}
