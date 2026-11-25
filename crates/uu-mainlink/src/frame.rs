@@ -58,3 +58,107 @@ pub struct MainlinkResponse {
     pub field2: Option<u32>,
     pub payload: Vec<u8>,
 }
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct UdpCapabilities {
+    pub udp_header_extend_size: Option<u32>,
+    pub udp_over_tcp: Option<bool>,
+    pub use_new_udp_proto: Option<bool>,
+    pub support_kcp: Option<bool>,
+    pub support_pure_grp: Option<bool>,
+    pub support_grp_conv: Option<bool>,
+    pub support_channel_quality_report: Option<bool>,
+}
+
+impl MainlinkResponse {
+    fn json(&self) -> Result<serde_json::Value, MainlinkError> {
+        serde_json::from_slice(&self.payload)
+            .map_err(|error| MainlinkError::Response(error.to_string()))
+    }
+
+    /// Parse the login metadata in one pass for callers that consume several
+    /// fields from the same response.
+    pub fn login_metadata(&self) -> Result<MainlinkLoginMetadata, MainlinkError> {
+        let value = self.json()?;
+        Ok(MainlinkLoginMetadata {
+            result: value.get("result").and_then(serde_json::Value::as_u64),
+            session_id: value.get("session_id").and_then(serde_json::Value::as_u64),
+            xor_key: parse_xor_key(&value),
+            udp_capabilities: parse_udp_capabilities(&value),
+        })
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct MainlinkLoginMetadata {
+    result: Option<u64>,
+    session_id: Option<u64>,
+    xor_key: Option<u8>,
+    udp_capabilities: UdpCapabilities,
+}
+
+impl MainlinkLoginMetadata {
+    pub fn result(&self) -> Result<u64, MainlinkError> {
+        self.result
+            .ok_or_else(|| MainlinkError::Response("response has no result".to_string()))
+    }
+
+    pub fn session_id(&self) -> Result<u64, MainlinkError> {
+        self.session_id
+            .ok_or_else(|| MainlinkError::Response("response has no session_id".to_string()))
+    }
+
+    pub fn xor_key(&self) -> Option<u8> {
+        self.xor_key
+    }
+
+    pub fn udp_capabilities(&self) -> &UdpCapabilities {
+        &self.udp_capabilities
+    }
+}
+
+fn parse_xor_key(value: &serde_json::Value) -> Option<u8> {
+    let enabled = match value.get("encrypt_method") {
+        Some(value) => value
+            .as_str()
+            .map(|method| method.eq_ignore_ascii_case("xor"))
+            .or_else(|| value.as_u64().map(|method| matches!(method, 1 | 2)))
+            .unwrap_or(false),
+        None => false,
+    };
+    if !enabled {
+        return None;
+    }
+    let value = value.get("encrypt_key")?;
+    if let Some(number) = value.as_u64() {
+        return u8::try_from(number).ok();
+    }
+    let text = value.as_str()?;
+    let bytes = hex::decode(text).unwrap_or_else(|_| text.as_bytes().to_vec());
+    bytes.first().copied()
+}
+
+fn parse_udp_capabilities(value: &serde_json::Value) -> UdpCapabilities {
+    UdpCapabilities {
+        udp_header_extend_size: optional_u32(value.get("udp_header_extend_size")),
+        udp_over_tcp: optional_flag(value.get("udp_over_tcp")),
+        use_new_udp_proto: optional_flag(value.get("use_new_udp_proto")),
+        support_kcp: optional_flag(value.get("support_kcp")),
+        support_pure_grp: optional_flag(value.get("support_pure_grp")),
+        support_grp_conv: optional_flag(value.get("support_grp_conv")),
+        support_channel_quality_report: optional_flag(value.get("support_channel_quality_report")),
+    }
+}
+
+fn optional_u32(value: Option<&serde_json::Value>) -> Option<u32> {
+    value
+        .and_then(serde_json::Value::as_u64)
+        .and_then(|value| u32::try_from(value).ok())
+}
+
+fn optional_flag(value: Option<&serde_json::Value>) -> Option<bool> {
+    let value = value?;
+    value
+        .as_bool()
+        .or_else(|| value.as_u64().map(|value| value != 0))
+}
