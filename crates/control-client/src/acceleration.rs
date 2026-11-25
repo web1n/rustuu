@@ -129,3 +129,144 @@ fn ensure_success(operation: &str, response: Value) -> Result<Value, ControlClie
     }
     Ok(response)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        ensure_success, select_acceleration_target, validate_start, StartAccelerationRequest,
+    };
+    use crate::{ControlClientError, GameCatalog, GameOption, ServerOption, ZoneOption};
+    use serde_json::json;
+
+    fn catalog() -> GameCatalog {
+        GameCatalog {
+            games: vec![GameOption {
+                id: "game-1".into(),
+                name: "Game".into(),
+                icon_url: None,
+                large_icon_url: None,
+                support_fence_mode: 0,
+                zones: vec![ZoneOption {
+                    id: "zone-1".into(),
+                    name: "Zone".into(),
+                    server_id: None,
+                    server_name: None,
+                    servers: vec![ServerOption {
+                        id: "server-1".into(),
+                        name: "Server".into(),
+                    }],
+                    server_auto: false,
+                    zone_auto: false,
+                }],
+            }],
+        }
+    }
+
+    fn request(game_id: &str, zone_id: &str, server_id: Option<&str>) -> StartAccelerationRequest {
+        StartAccelerationRequest {
+            platform: "pc".into(),
+            device_type: "windows".into(),
+            device_mac: "AA:BB:CC:DD:EE:FF".into(),
+            game_id: game_id.into(),
+            zone_id: zone_id.into(),
+            server_id: server_id.map(str::to_string),
+        }
+    }
+
+    #[test]
+    fn rejects_blank_required_fields_and_stale_catalog_selections() {
+        let catalog = catalog();
+
+        let mut missing_platform = request("game-1", "zone-1", None);
+        missing_platform.platform.clear();
+        let mut missing_device_type = request("game-1", "zone-1", None);
+        missing_device_type.device_type.clear();
+        let mut missing_device_mac = request("game-1", "zone-1", None);
+        missing_device_mac.device_mac = " ".into();
+        let blank_requests = [
+            (request(" ", "zone-1", None), "game ID"),
+            (request("game-1", "\t", None), "zone ID"),
+            (missing_platform, "platform"),
+            (missing_device_type, "device type"),
+            (missing_device_mac, "device MAC"),
+        ];
+        for (request, expected) in blank_requests {
+            let error = validate_start(&request).unwrap_err();
+            assert!(
+                matches!(error, ControlClientError::Validation(message) if message.contains(expected))
+            );
+        }
+
+        for (request, expected) in [
+            (
+                request("missing-game", "zone-1", None),
+                "selected game was not found",
+            ),
+            (
+                request("game-1", "missing-zone", None),
+                "selected zone was not found",
+            ),
+            (
+                request("game-1", "zone-1", Some("missing-server")),
+                "selected server was not found",
+            ),
+        ] {
+            let error = select_acceleration_target(&catalog, &request).unwrap_err();
+            assert!(
+                matches!(error, ControlClientError::Validation(message) if message == expected)
+            );
+        }
+    }
+
+    #[test]
+    fn failed_status_is_structured() {
+        let error = ensure_success(
+            "router_acc",
+            json!({ "status": "failed", "message": "router rejected request" }),
+        )
+        .expect_err("failed response must be an error");
+        assert!(matches!(
+            error,
+            ControlClientError::ServerFailed { operation, message, .. }
+                if operation == "router_acc" && message == "router rejected request"
+        ));
+    }
+
+    #[test]
+    fn non_ok_status_is_not_treated_as_success() {
+        let error = ensure_success(
+            "router_acc",
+            json!({
+                "status": "other_router_accing",
+                "message": "请停止另一台路由设备加速后再重新加速"
+            }),
+        )
+        .expect_err("every non-ok status must be an error");
+        assert!(matches!(
+            error,
+            ControlClientError::ServerFailed { operation, message, .. }
+                if operation == "router_acc"
+                    && message == "请停止另一台路由设备加速后再重新加速"
+        ));
+    }
+
+    #[test]
+    fn success_status_is_case_insensitive_and_preserves_response() {
+        let response = json!({"status": "OK", "result": {"accepted": true}});
+        assert_eq!(
+            ensure_success("router_acc", response.clone()).unwrap(),
+            response
+        );
+    }
+
+    #[test]
+    fn missing_status_is_a_structured_server_failure() {
+        let error = ensure_success("router_stop_acc", json!({"message": "missing status"}))
+            .expect_err("responses without a success status must fail");
+        assert!(matches!(
+            error,
+            ControlClientError::ServerFailed { operation, message, .. }
+                if operation == "router_stop_acc" && message == "missing status"
+        ));
+    }
+}
