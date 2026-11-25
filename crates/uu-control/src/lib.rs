@@ -2,6 +2,7 @@ mod acc;
 mod config;
 mod error;
 mod messages;
+mod session;
 mod tls;
 
 pub use acc::{
@@ -13,3 +14,4 @@ pub use config::{
     UU_ROUTER_TYPE,
 };
 pub use error::ControlError;
+pub use session::{ControlConnection, ControlEvent};
