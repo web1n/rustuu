@@ -162,3 +162,58 @@ fn optional_flag(value: Option<&serde_json::Value>) -> Option<bool> {
         .as_bool()
         .or_else(|| value.as_u64().map(|value| value != 0))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{MainlinkError, MainlinkResponse, UdpCapabilities};
+
+    fn response(payload: &[u8]) -> MainlinkResponse {
+        MainlinkResponse {
+            command: 1,
+            field2: Some(7),
+            payload: payload.to_vec(),
+        }
+    }
+
+    #[test]
+    fn parses_login_fields_and_preserves_optional_capability_values() {
+        let response = response(
+            br#"{"result":0,"session_id":4294967297,"encrypt_method":2,"encrypt_key":"5a","udp_header_extend_size":37,"udp_over_tcp":true,"use_new_udp_proto":1,"support_kcp":0,"support_pure_grp":false,"support_grp_conv":2,"support_channel_quality_report":"yes"}"#,
+        );
+        let metadata = response.login_metadata().unwrap();
+        assert_eq!(metadata.result().unwrap(), 0);
+        assert_eq!(metadata.session_id().unwrap(), 4_294_967_297);
+        assert_eq!(metadata.xor_key(), Some(0x5a));
+        assert_eq!(
+            metadata.udp_capabilities(),
+            &UdpCapabilities {
+                udp_header_extend_size: Some(37),
+                udp_over_tcp: Some(true),
+                use_new_udp_proto: Some(true),
+                support_kcp: Some(false),
+                support_pure_grp: Some(false),
+                support_grp_conv: Some(true),
+                support_channel_quality_report: None,
+            }
+        );
+    }
+
+    #[test]
+    fn reports_missing_required_login_fields_and_invalid_json() {
+        let missing = response(br#"{"session_id":7}"#).login_metadata().unwrap();
+        assert!(
+            matches!(missing.result(), Err(MainlinkError::Response(message)) if message == "response has no result")
+        );
+        assert_eq!(missing.session_id().unwrap(), 7);
+
+        let empty = response(br#"{}"#).login_metadata().unwrap();
+        assert!(
+            matches!(empty.session_id(), Err(MainlinkError::Response(message)) if message == "response has no session_id")
+        );
+
+        assert!(matches!(
+            response(b"not json").login_metadata(),
+            Err(MainlinkError::Response(_))
+        ));
+    }
+}
