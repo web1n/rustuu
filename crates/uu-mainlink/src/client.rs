@@ -143,3 +143,70 @@ fn map_frame_error(error: FrameError) -> MainlinkError {
         FrameError::LengthOverflow => MainlinkError::Truncated,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{MainlinkClient, MAX_FRAME};
+    use crate::error::MainlinkError;
+    use tokio::io::AsyncWriteExt;
+    use uu_crypto::{key::normalize_mainlink_key, rc2_ecb};
+    use uu_proto::{frame::encode_length_prefixed, proxy_packet};
+
+    #[tokio::test]
+    async fn reads_a_response_split_across_every_wire_byte() {
+        let endpoint = "192.0.2.1:443";
+        let (stream, mut peer) = tokio::io::duplex(4096);
+        let key = normalize_mainlink_key(endpoint).unwrap();
+        let encrypted = rc2_ecb::encrypt(br#"{"result":0,"session_id":7}"#, &key);
+        let packet = proxy_packet::encode(1, &encrypted, Some(9));
+        let wire = encode_length_prefixed(&packet, MAX_FRAME).unwrap();
+        let sender = tokio::spawn(async move {
+            for byte in wire.iter().copied() {
+                peer.write_all(&[byte]).await.unwrap();
+            }
+        });
+
+        let mut client = MainlinkClient {
+            stream: Box::new(stream),
+            endpoint: endpoint.to_owned(),
+        };
+        let response = client.next_response().await.unwrap();
+        assert_eq!(response.command, 1);
+        assert_eq!(response.field2, Some(9));
+        assert_eq!(response.payload, br#"{"result":0,"session_id":7}"#);
+        sender.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn rejects_oversized_response_before_waiting_for_body() {
+        let (stream, mut peer) = tokio::io::duplex(16);
+        peer.write_all(&((MAX_FRAME as u32) + 1).to_be_bytes())
+            .await
+            .unwrap();
+        let mut client = MainlinkClient {
+            stream: Box::new(stream),
+            endpoint: "192.0.2.1:443".to_owned(),
+        };
+
+        assert!(matches!(
+            client.next_response().await,
+            Err(MainlinkError::FrameTooLarge(length)) if length == MAX_FRAME + 1
+        ));
+    }
+
+    #[tokio::test]
+    async fn maps_a_partial_response_prefix_to_truncated() {
+        let (stream, mut peer) = tokio::io::duplex(16);
+        peer.write_all(&[0, 0]).await.unwrap();
+        drop(peer);
+        let mut client = MainlinkClient {
+            stream: Box::new(stream),
+            endpoint: "192.0.2.1:443".to_owned(),
+        };
+
+        assert!(matches!(
+            client.next_response().await,
+            Err(MainlinkError::Truncated)
+        ));
+    }
+}
