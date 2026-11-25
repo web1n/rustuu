@@ -4,6 +4,7 @@ members = [
     "crates/control-client",
     "crates/uu-proto",
     "crates/uu-crypto",
+    "crates/uu-mainlink",
     "crates/uu-dataplane",
     "crates/uu-channel",
     "crates/uu-proxy",
@@ -52,6 +53,8 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "rus
 thiserror = "2"
 sni-sniff = "0.1.0"
 tokio = { version = "1", features = ["macros", "net", "io-util", "process", "rt-multi-thread", "sync", "time"] }
+tokio-rustls = "0.26"
 tokio-util = { version = "0.7", features = ["rt", "codec"] }
 tun-rs = { version = "2", features = ["async"] }
+webpki-roots = "1"
 tracing = "0.1"
