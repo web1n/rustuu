@@ -125,3 +125,6 @@ impl AccSnapshot {
         Ok((username, password, game_id))
     }
 }
+
+#[cfg(test)]
+mod tests;
