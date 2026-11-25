@@ -161,3 +161,25 @@ fn device_mac_error(expected_mac: &str, device_mac: Option<&str>) -> Option<Stri
         )
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::device_mac_error;
+
+    #[test]
+    fn device_mac_guard_rejects_missing_invalid_and_foreign_devices() {
+        let expected_mac = "02:11:22:33:44:55";
+
+        assert!(device_mac_error(expected_mac, None).is_some());
+        assert!(device_mac_error(expected_mac, Some("invalid")).is_some());
+        assert!(device_mac_error(expected_mac, Some("aa:bb:cc:dd:ee:ff")).is_some());
+    }
+
+    #[test]
+    fn device_mac_guard_accepts_the_same_mac_with_different_case() {
+        assert_eq!(
+            device_mac_error("aa:bb:0c:dd:ee:ff", Some("AA:bB:0c:DD:eE:fF")),
+            None
+        );
+    }
+}
