@@ -4,6 +4,7 @@ members = [
     "crates/control-client",
     "crates/uu-proto",
     "crates/uu-crypto",
+    "crates/uu-control",
     "crates/uu-mainlink",
     "crates/uu-dataplane",
     "crates/uu-channel",
@@ -31,7 +32,9 @@ async-trait = "0.1"
 etherparse = "0.16"
 ring = "0.17"
 bytes = "1"
+hostname = "0.4"
 hex = "0.4"
+netip = "0.4"
 netstack-smoltcp = "=0.2.5"
 libc = "0.2"
 rtnetlink = "0.24"
@@ -46,6 +49,7 @@ prost-build = "0.14"
 rc2 = "0.9"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha2 = "0.10"
 fast-socks5 = "1"
 futures = "0.3"
 hickory-resolver = { version = "0.26", default-features = false, features = ["tokio", "https-ring", "webpki-roots"] }
