@@ -1,3 +1,4 @@
+mod commands;
 mod error;
 mod frame;
 mod login;
