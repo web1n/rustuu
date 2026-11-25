@@ -220,3 +220,52 @@ fn cidr_rule(ip: &[u8], prefix: u32) -> Option<(&'static str, String)> {
 fn normalize_host(value: &str) -> String {
     value.trim().trim_end_matches('.').to_ascii_lowercase()
 }
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+    use std::net::IpAddr;
+
+    use super::{decode_geoip_if_selected, GeoData};
+
+    #[test]
+    fn skips_geoip_decode_without_selected_tags() {
+        assert!(decode_geoip_if_selected(&HashSet::new(), &[0xff])
+            .unwrap()
+            .is_none());
+    }
+
+    #[test]
+    fn embedded_matchers_cover_the_production_geosite_and_geoip_indexes() {
+        let geosite = vec!["private".to_string()];
+        let geoip = vec!["private".to_string()];
+        let data = GeoData::from_embedded(&geosite, &geoip, &[]).unwrap();
+
+        assert!(data.geosite_matches("private", "localhost"));
+        assert!(!data.geosite_matches("private", "example.com"));
+        assert!(data.geoip_matches("private", "10.1.2.3".parse::<IpAddr>().unwrap()));
+        assert!(!data.geoip_matches("private", "11.1.2.3".parse::<IpAddr>().unwrap()));
+    }
+
+    #[test]
+    fn embedded_custom_domain_and_ip_rules_match_their_route_ids() {
+        let custom_rules = vec![
+            (
+                "DOMAIN-SUFFIX".to_string(),
+                "example.com".to_string(),
+                "route:4".to_string(),
+            ),
+            (
+                "IP-CIDR".to_string(),
+                "192.0.2.0/24".to_string(),
+                "route:5".to_string(),
+            ),
+        ];
+        let data = GeoData::from_embedded(&[], &[], &custom_rules).unwrap();
+
+        assert!(data.custom_domain_matches(4, "www.example.com"));
+        assert!(!data.custom_domain_matches(4, "notexample.com"));
+        assert!(data.custom_ip_matches(5, "192.0.2.9".parse().unwrap()));
+        assert!(!data.custom_ip_matches(4, "192.0.2.9".parse().unwrap()));
+    }
+}
