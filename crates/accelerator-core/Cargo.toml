@@ -1,0 +1,25 @@
+[package]
+name = "rustuu-accelerator-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+arc-swap.workspace = true
+async-trait.workspace = true
+rustuu-common = { path = "../common" }
+serde.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+uu-control = { path = "../uu-control" }
+uu-net = { path = "../uu-net" }
+uu-proxy = { path = "../uu-proxy" }
+uu-runtime = { path = "../uu-runtime" }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+futures.workspace = true
+libc.workspace = true
+rtnetlink.workspace = true
+uu-dataplane = { path = "../uu-dataplane" }
+uu-tun = { path = "../uu-tun" }

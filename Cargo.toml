@@ -1,6 +1,7 @@
 [workspace]
 members = [
     "crates/common",
+    "crates/accelerator-core",
     "crates/control-client",
     "crates/uu-proto",
     "crates/uu-crypto",
