@@ -244,3 +244,6 @@ impl GeoRouteAction {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
