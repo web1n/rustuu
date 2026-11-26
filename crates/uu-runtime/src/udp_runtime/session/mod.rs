@@ -137,3 +137,24 @@ impl LiveUdpSession {
 fn channel_error(error: ChannelError) -> ProxyError {
     ProxyError::Upstream(Box::new(error))
 }
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use tokio::sync::Notify;
+    use tokio::time::timeout;
+
+    use super::registered_notification;
+
+    #[tokio::test]
+    async fn notification_is_registered_before_its_future_is_polled() {
+        let notify = Notify::new();
+        let notified = registered_notification(&notify);
+        notify.notify_waiters();
+
+        timeout(Duration::from_secs(1), notified)
+            .await
+            .expect("registered notification should not be lost");
+    }
+}
