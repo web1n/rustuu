@@ -92,3 +92,7 @@ pub(super) fn quality_timestamp_millis() -> u16 {
         .elapsed()
         .as_millis() as u16
 }
+
+#[cfg(test)]
+#[path = "../tproxy_runtime_tests/mod.rs"]
+mod tests;
