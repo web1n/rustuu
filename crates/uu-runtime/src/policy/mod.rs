@@ -246,4 +246,19 @@ impl GeoRouteAction {
 }
 
 #[cfg(test)]
+pub(crate) mod test_fixtures {
+    use super::{parse_uu_rule, DomainPolicy};
+
+    pub(crate) const ACCELERATED_HOST: &str = "accelerated.example";
+
+    pub(crate) fn accelerated_policy() -> DomainPolicy {
+        let rule = parse_uu_rule(&format!("+{ACCELERATED_HOST}"), "sni_host").unwrap();
+        DomainPolicy {
+            rules: vec![rule],
+            ..DomainPolicy::default()
+        }
+    }
+}
+
+#[cfg(test)]
 mod tests;

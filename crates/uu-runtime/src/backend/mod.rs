@@ -153,3 +153,55 @@ impl Backend for LiveBackend {
         udp::open(&self.state, self.fallback_policy).await
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use rustuu_common::AccelerationPhase;
+
+    use crate::policy::DomainPolicy;
+
+    use super::LiveState;
+
+    fn policy() -> DomainPolicy {
+        DomainPolicy::from_snapshot(&uu_control::AccSnapshot::parse(&[]).unwrap(), None)
+    }
+
+    #[test]
+    fn acceleration_metadata_and_routing_are_published_together() {
+        let state = LiveState::new(Some(true));
+        state.begin_acceleration(Some("game".into()), Some("zone".into()));
+
+        let starting = state.routing.load_full();
+        assert_eq!(starting.phase, AccelerationPhase::Starting);
+        assert_eq!(starting.game.as_deref(), Some("game"));
+        assert_eq!(starting.zone.as_deref(), Some("zone"));
+        assert!(starting.policy.is_none());
+
+        state.activate_acceleration(
+            Vec::new(),
+            None,
+            policy(),
+            Some("game".into()),
+            Some("zone".into()),
+        );
+        let active = state.routing.load_full();
+        assert_eq!(active.phase, AccelerationPhase::Active);
+        assert_eq!(active.game.as_deref(), Some("game"));
+        assert_eq!(active.zone.as_deref(), Some("zone"));
+        assert!(active.policy.is_some());
+
+        state.update_routing_policy(policy());
+        let updated = state.routing.load_full();
+        assert_eq!(updated.phase, AccelerationPhase::Active);
+        assert_eq!(updated.game.as_deref(), Some("game"));
+        assert_eq!(updated.zone.as_deref(), Some("zone"));
+        assert!(updated.policy.is_some());
+
+        state.clear_acceleration();
+        let cleared = state.routing.load_full();
+        assert_eq!(cleared.phase, AccelerationPhase::Idle);
+        assert!(cleared.game.is_none());
+        assert!(cleared.zone.is_none());
+        assert!(cleared.policy.is_none());
+    }
+}

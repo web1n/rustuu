@@ -155,3 +155,142 @@ async fn open_direct(dns: &DnsService<'_>, target: &Endpoint) -> Result<BoxStrea
         .map_err(ProxyError::Io)?;
     Ok(Box::new(stream))
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use rustuu_common::AccelerationPhase;
+    use tokio::net::TcpListener;
+    use uu_channel::{RawConfig, TcpChannelMode, TunneledResolver};
+    use uu_proxy::Endpoint;
+
+    use crate::policy::DomainPolicy;
+
+    use super::super::{FallbackPolicy, LiveSessionSnapshot, LiveState};
+    use super::open_for_host;
+    use crate::policy::test_fixtures::{accelerated_policy, ACCELERATED_HOST};
+
+    fn state(
+        policy: DomainPolicy,
+        configs: Vec<RawConfig>,
+        tunneled_resolver: Option<Arc<TunneledResolver>>,
+    ) -> LiveState {
+        let state = LiveState::new(None);
+        state.routing.store(Arc::new(LiveSessionSnapshot {
+            configs: Arc::new(configs),
+            tunneled_resolver,
+            policy: Some(Arc::new(policy)),
+            phase: AccelerationPhase::Idle,
+            ..LiveSessionSnapshot::default()
+        }));
+        state
+    }
+
+    #[tokio::test]
+    async fn accelerated_target_without_nodes_fails_closed() {
+        let policy = accelerated_policy();
+        assert!(matches!(
+            policy.decision_for_target(ACCELERATED_HOST, ACCELERATED_HOST, 443),
+            crate::policy::DomainDecision::Accelerate
+        ));
+
+        let result = open_for_host(
+            &state(policy, Vec::new(), None),
+            Endpoint {
+                host: ACCELERATED_HOST.to_string(),
+                port: 443,
+            },
+            None,
+            FallbackPolicy::FailClosed,
+        )
+        .await;
+        let error = match result {
+            Err(error) => error,
+            Ok(_) => panic!("an accelerated target without UU nodes must fail"),
+        };
+
+        assert!(error.to_string().contains("no live UU TCP nodes"));
+    }
+
+    #[tokio::test]
+    async fn accelerated_target_without_dns_resolver_fails_closed() {
+        let policy = accelerated_policy();
+        let config = RawConfig {
+            data_host: "127.0.0.1".to_string(),
+            data_port: 1,
+            tcp_channel_mode: TcpChannelMode::LegacyRaw,
+            update_sni_port: None,
+            session_id: 1,
+            xor_key: 0,
+            connect_timeout: std::time::Duration::from_secs(1),
+            udp_over_tcp: None,
+            udp_header_extend_size: None,
+            udp_use_new_proto: None,
+        };
+
+        let result = open_for_host(
+            &state(policy, vec![config], None),
+            Endpoint {
+                host: ACCELERATED_HOST.to_string(),
+                port: 443,
+            },
+            None,
+            FallbackPolicy::FailClosed,
+        )
+        .await;
+        let error = match result {
+            Err(error) => error,
+            Ok(_) => panic!("an accelerated target without a UU resolver must fail"),
+        };
+
+        assert!(error
+            .to_string()
+            .contains("UU tunneled DNS resolver is unavailable"));
+    }
+
+    #[tokio::test]
+    async fn direct_policy_still_connects_to_local_target_in_fail_closed_mode() {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let accept = tokio::spawn(async move { listener.accept().await.unwrap() });
+
+        let stream = open_for_host(
+            &state(DomainPolicy::default(), Vec::new(), None),
+            Endpoint {
+                host: address.ip().to_string(),
+                port: address.port(),
+            },
+            None,
+            FallbackPolicy::FailClosed,
+        )
+        .await
+        .unwrap();
+        drop(stream);
+
+        accept.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn accelerated_target_without_nodes_keeps_legacy_fallback_when_not_fail_closed() {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let accept = tokio::spawn(async move { listener.accept().await.unwrap() });
+        let policy = accelerated_policy();
+
+        let stream = open_for_host(
+            &state(policy, Vec::new(), None),
+            Endpoint {
+                host: address.ip().to_string(),
+                port: address.port(),
+            },
+            Some(ACCELERATED_HOST),
+            FallbackPolicy::AllowDirect,
+        )
+        .await
+        .unwrap();
+        drop(stream);
+
+        accept.await.unwrap();
+    }
+}

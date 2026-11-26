@@ -267,3 +267,104 @@ fn copy_udp_response(
     destination[..size].copy_from_slice(&source_buffer[..size]);
     Ok((size, source))
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    use rustuu_common::AccelerationPhase;
+    use tokio::net::UdpSocket;
+    use tokio::time::timeout;
+    use uu_channel::{RawConfig, TcpChannelMode};
+    use uu_proxy::{Endpoint, ProxyError, UdpSession};
+
+    use crate::backend::{LiveSessionSnapshot, LiveState};
+
+    use super::{open, FallbackPolicy};
+    use crate::policy::test_fixtures::{accelerated_policy, ACCELERATED_HOST};
+
+    fn state(phase: AccelerationPhase) -> LiveState {
+        let state = LiveState::new(None);
+        state.routing.store(Arc::new(LiveSessionSnapshot {
+            configs: Arc::new(vec![RawConfig {
+                data_host: "127.0.0.1".to_string(),
+                data_port: 1,
+                tcp_channel_mode: TcpChannelMode::LegacyRaw,
+                update_sni_port: None,
+                session_id: 1,
+                xor_key: 0,
+                connect_timeout: Duration::from_secs(1),
+                udp_over_tcp: None,
+                udp_header_extend_size: None,
+                udp_use_new_proto: None,
+            }]),
+            tunneled_resolver: None,
+            policy: Some(Arc::new(accelerated_policy())),
+            phase,
+            ..LiveSessionSnapshot::default()
+        }));
+        state
+    }
+
+    #[tokio::test]
+    async fn accelerated_flow_errors_when_live_udp_runtime_is_unavailable() {
+        let state = state(AccelerationPhase::Active);
+        let session = open(&state, FallbackPolicy::FailClosed).await.unwrap();
+
+        let error = session
+            .send_to(
+                b"query",
+                12345,
+                &Endpoint {
+                    host: ACCELERATED_HOST.to_string(),
+                    port: 443,
+                },
+            )
+            .await
+            .expect_err("an Accelerate flow must not fall back to direct UDP");
+
+        assert!(
+            matches!(
+                error,
+                ProxyError::Unsupported(ref message)
+                    if message.contains("without a live Acc runtime")
+                        && message.contains("live Acc UDP runtime is unavailable")
+            ),
+            "unexpected error: {error:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn direct_localhost_flow_can_send_without_live_udp_runtime() {
+        let server = UdpSocket::bind((std::net::Ipv4Addr::LOCALHOST, 0))
+            .await
+            .unwrap();
+        let server_addr = server.local_addr().unwrap();
+        let session = open(
+            &state(AccelerationPhase::Active),
+            FallbackPolicy::FailClosed,
+        )
+        .await
+        .unwrap();
+
+        session
+            .send_to(
+                b"query",
+                12345,
+                &Endpoint {
+                    host: "localhost".to_string(),
+                    port: server_addr.port(),
+                },
+            )
+            .await
+            .unwrap();
+
+        let mut buffer = [0u8; 64];
+        let (size, _) = timeout(Duration::from_secs(1), server.recv_from(&mut buffer))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(&buffer[..size], b"query");
+    }
+}

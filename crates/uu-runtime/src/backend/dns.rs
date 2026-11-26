@@ -128,3 +128,113 @@ fn servfail_response(query: &Message) -> Result<Vec<u8>, ProxyError> {
         .to_vec()
         .map_err(|error| ProxyError::Io(io::Error::other(error)))
 }
+
+#[cfg(test)]
+mod tests {
+    use hickory_resolver::proto::op::{Message, MessageType, OpCode, Query, ResponseCode};
+    use hickory_resolver::proto::rr::{Name, RecordType};
+
+    use super::{DnsQueryAction, DnsService};
+    use crate::policy::test_fixtures::{accelerated_policy, ACCELERATED_HOST};
+    use crate::policy::DomainDecision;
+
+    #[test]
+    fn servfail_keeps_the_clients_transaction_id_and_question() {
+        let mut query = Message::new(81, MessageType::Query, OpCode::Query);
+        query.add_query(Query::query(
+            Name::from_ascii("failed.example").unwrap(),
+            RecordType::A,
+        ));
+
+        let response = Message::from_vec(&super::servfail_response(&query).unwrap()).unwrap();
+
+        assert_eq!(response.metadata.id, 81);
+        assert_eq!(response.metadata.response_code, ResponseCode::ServFail);
+        assert_eq!(response.queries.len(), 1);
+        assert_eq!(response.queries[0].name().to_ascii(), "failed.example.");
+    }
+
+    #[tokio::test]
+    async fn direct_host_resolution_uses_the_shared_hosts_mapping() {
+        let service = DnsService::new(None, None);
+
+        let addresses = service
+            .resolve_host("example.ruu", 443, DomainDecision::Direct)
+            .await
+            .unwrap();
+
+        assert_eq!(addresses, vec!["11.4.5.14:443".parse().unwrap()]);
+    }
+
+    #[tokio::test]
+    async fn a_tunneled_host_lookup_fails_without_falling_back_to_direct_dns() {
+        let service = DnsService::new(None, None);
+
+        let error = service
+            .resolve_host("accelerated.example", 443, DomainDecision::Accelerate)
+            .await
+            .unwrap_err();
+
+        assert_eq!(error.kind(), std::io::ErrorKind::NotConnected);
+    }
+
+    #[tokio::test]
+    async fn unclassified_wire_queries_are_forwarded_to_the_original_dns() {
+        let service = DnsService::new(None, None);
+        let mut query = Message::new(82, MessageType::Query, OpCode::Query);
+        query.add_query(Query::query(
+            Name::from_ascii("ordinary.example").unwrap(),
+            RecordType::A,
+        ));
+
+        let action = service
+            .resolve_query(&query.to_vec().unwrap())
+            .await
+            .unwrap();
+
+        assert!(matches!(action, DnsQueryAction::ForwardOriginal));
+    }
+
+    #[tokio::test]
+    async fn local_wire_queries_forward_to_the_clients_dns() {
+        let snapshot = uu_control::AccSnapshot::parse(&[]).unwrap();
+        let policy = crate::policy::DomainPolicy::from_snapshot(&snapshot, None);
+        let service = DnsService::new(Some(&policy), None);
+        let mut query = Message::new(84, MessageType::Query, OpCode::Query);
+        query.add_query(Query::query(
+            Name::from_ascii("printer.local").unwrap(),
+            RecordType::A,
+        ));
+
+        let action = service
+            .resolve_query(&query.to_vec().unwrap())
+            .await
+            .unwrap();
+
+        assert!(matches!(action, DnsQueryAction::ForwardOriginal));
+    }
+
+    #[tokio::test]
+    async fn accelerated_wire_queries_return_servfail_when_tunnel_dns_is_unavailable() {
+        let policy = accelerated_policy();
+        let service = DnsService::new(Some(&policy), None);
+        let mut query = Message::new(85, MessageType::Query, OpCode::Query);
+        query.add_query(Query::query(
+            Name::from_ascii(ACCELERATED_HOST).unwrap(),
+            RecordType::A,
+        ));
+
+        let DnsQueryAction::Respond(response) = service
+            .resolve_query(&query.to_vec().unwrap())
+            .await
+            .unwrap()
+        else {
+            panic!("accelerated DNS must not fall back to the original resolver");
+        };
+
+        assert_eq!(
+            Message::from_vec(&response).unwrap().metadata.response_code,
+            ResponseCode::ServFail
+        );
+    }
+}
