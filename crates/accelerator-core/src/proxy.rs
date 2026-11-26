@@ -63,3 +63,42 @@ impl Backend for BackendSlot {
         backend.0.open_udp().await
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct NamedBackend(&'static str);
+
+    #[async_trait]
+    impl Backend for NamedBackend {
+        async fn open(&self, _target: Endpoint) -> Result<BoxStream, ProxyError> {
+            Err(ProxyError::InvalidRequest(self.0.into()))
+        }
+    }
+
+    #[tokio::test]
+    async fn new_connections_use_the_replaced_backend() {
+        let slot = BackendSlot::new();
+        let target = Endpoint {
+            host: "example.test".into(),
+            port: 443,
+        };
+
+        slot.replace(Arc::new(NamedBackend("first backend")));
+        let first = match slot.open(target.clone()).await {
+            Ok(_) => panic!("first backend should reject the connection"),
+            Err(error) => error,
+        };
+        assert!(matches!(first, ProxyError::InvalidRequest(message) if message == "first backend"));
+
+        slot.replace(Arc::new(NamedBackend("replacement backend")));
+        let replaced = match slot.open(target).await {
+            Ok(_) => panic!("replacement backend should reject the connection"),
+            Err(error) => error,
+        };
+        assert!(
+            matches!(replaced, ProxyError::InvalidRequest(message) if message == "replacement backend")
+        );
+    }
+}
