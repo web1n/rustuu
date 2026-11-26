@@ -58,3 +58,20 @@ impl AcceleratorCore {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn status_and_bound_checks_handle_missing_live_session() {
+        let core = AcceleratorCore::new(None);
+
+        assert_eq!(core.snapshot().await, AcceleratorSnapshot::default());
+        assert!(!core.wait_for_disconnect().await);
+        assert_eq!(
+            core.request_bound_check().await.unwrap_err(),
+            "control session is not running"
+        );
+    }
+}
