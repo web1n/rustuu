@@ -176,6 +176,87 @@ impl AcceleratorCore {
         Err(last_error)
     }
 
+    pub async fn start_tun(&self) -> Result<(), String> {
+        if !self.started.load(Ordering::Acquire) {
+            return Err("accelerator is not running".into());
+        }
+        if self.reconnecting.load(Ordering::Acquire) {
+            return Err("accelerator is reconnecting".into());
+        }
+        {
+            let live = self.live.lock().await;
+            let session = live
+                .as_ref()
+                .ok_or_else(|| "control session is not running".to_string())?;
+            if !session.is_connected() {
+                return Err("control session is disconnected".to_string());
+            }
+        }
+        let backend: Arc<dyn uu_proxy::Backend> = self.tun_backend.clone();
+
+        let mut tun = self.tun.lock().await;
+        if !self.started.load(Ordering::Acquire) {
+            return Err("accelerator is not running".into());
+        }
+        if self.reconnecting.load(Ordering::Acquire) {
+            return Err("accelerator is reconnecting".into());
+        }
+        if let Some(current) = tun.as_mut() {
+            if current.is_running() {
+                return Ok(());
+            }
+            let result = current.stop().await;
+            if current.cleanup_complete() {
+                tun.take();
+            }
+            result?;
+        }
+        if TunLifecycle::from_u8(self.tun_status.load(Ordering::Acquire))
+            == TunLifecycle::CleanupPending
+        {
+            return Err("TUN route cleanup is still pending".into());
+        }
+        self.tun_status
+            .store(TunLifecycle::Idle.as_u8(), Ordering::Release);
+        match TunTunnel::start(backend, self.events.clone(), self.tun_status.clone()).await {
+            Ok(tunnel) => *tun = Some(tunnel),
+            Err(error) => {
+                if TunLifecycle::from_u8(self.tun_status.load(Ordering::Acquire))
+                    != TunLifecycle::CleanupPending
+                {
+                    self.tun_status
+                        .store(TunLifecycle::Failed.as_u8(), Ordering::Release);
+                }
+                self.emit(AcceleratorEvent::StatusChanged);
+                return Err(error);
+            }
+        }
+        self.emit(AcceleratorEvent::StatusChanged);
+        Ok(())
+    }
+
+    pub async fn stop_tun(&self) -> Result<(), String> {
+        let mut tun = self.tun.lock().await;
+        if let Some(current) = tun.as_mut() {
+            let result = current.stop().await;
+            if current.cleanup_complete() {
+                tun.take();
+            }
+            self.emit(AcceleratorEvent::StatusChanged);
+            if let Err(error) = &result {
+                self.emit(AcceleratorEvent::TunFailed(error.clone()));
+            }
+            result?;
+        } else if TunLifecycle::from_u8(self.tun_status.load(Ordering::Acquire))
+            == TunLifecycle::CleanupPending
+        {
+            let error = "TUN route cleanup is still pending";
+            self.emit(AcceleratorEvent::TunFailed(error.to_string()));
+            return Err(error.into());
+        }
+        Ok(())
+    }
+
     pub async fn stop(&self) {
         {
             let _start_gate = self.start_gate.lock().unwrap();
