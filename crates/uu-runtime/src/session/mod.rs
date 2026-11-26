@@ -116,6 +116,53 @@ impl LiveSession {
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+
+    use tokio::sync::mpsc;
+
+    use super::{
+        Duration, LiveSession, DEVICE_LIST_INITIAL_DELAY, DEVICE_LIST_INTERVAL, ECHO_INTERVAL,
+        MAINLINK_KEEPALIVE_INTERVAL,
+    };
+    use crate::backend::{LiveBackend, LiveState};
+
+    #[test]
+    fn control_event_intervals_match_protocol_schedule() {
+        assert_eq!(ECHO_INTERVAL, Duration::from_secs(30));
+        assert_eq!(MAINLINK_KEEPALIVE_INTERVAL, Duration::from_secs(20));
+        assert_eq!(DEVICE_LIST_INITIAL_DELAY, Duration::from_secs(60));
+        assert_eq!(DEVICE_LIST_INTERVAL, Duration::from_secs(60));
+    }
+
+    #[tokio::test]
+    async fn shutdown_cancels_and_waits_for_session_cleanup() {
+        let state = LiveState::new(None);
+        let cleaned_up = Arc::new(AtomicBool::new(false));
+        let task_cancel = state.session_cancel.clone();
+        let task_cleanup = cleaned_up.clone();
+        let task = tokio::spawn(async move {
+            task_cancel.cancelled().await;
+            task_cleanup.store(true, Ordering::Release);
+        });
+        let (bound_checks, _) = mpsc::channel(1);
+        let (stop_accelerations, _) = mpsc::channel(1);
+        let session = LiveSession {
+            backend: Arc::new(LiveBackend::new(state.clone())),
+            task: Some(task),
+            state,
+            bound_checks,
+            stop_accelerations,
+        };
+
+        session.shutdown().await;
+
+        assert!(cleaned_up.load(Ordering::Acquire));
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct LiveStatus {
     pub bound: Option<bool>,
