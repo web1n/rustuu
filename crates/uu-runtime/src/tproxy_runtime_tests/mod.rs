@@ -4,6 +4,8 @@ use uu_proto::tproxy_auth::{TproxyLogin, TproxyLoginPacketType};
 
 mod basic;
 mod native_udp;
+mod tcp_fallback;
+
 fn login() -> TproxyLogin {
     TproxyLogin {
         username: "runtime-user".into(),

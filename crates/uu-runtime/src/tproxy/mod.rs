@@ -1,5 +1,7 @@
 //! Runtime transports built on the confirmed TPROXY wire formats.
 
+#[cfg(test)]
+pub(crate) mod tcp_fallback;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::time::Duration;
 
