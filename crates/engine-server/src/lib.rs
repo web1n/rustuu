@@ -1,5 +1,6 @@
 mod server;
 mod snapshot;
+mod system_proxy;
 
 use std::path::Path;
 

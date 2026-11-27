@@ -9,6 +9,7 @@ use tokio::sync::{broadcast, Mutex};
 use tokio::task::JoinHandle;
 
 use crate::snapshot::{engine_status, engine_update};
+use crate::system_proxy::SystemProxyManager;
 use rustuu_engine_ipc::api::{EngineApi, EngineApiServerShared};
 use rustuu_engine_ipc::{EngineError, EngineOptions, EngineStatus, EngineUpdate};
 use uu_control::ControlConfig;
@@ -17,6 +18,7 @@ struct EngineService {
     accelerator: Mutex<Option<Arc<AcceleratorCore>>>,
     updates: rch::broadcast::Sender<EngineUpdate>,
     event_forwarder: Mutex<Option<JoinHandle<()>>>,
+    system_proxy: Mutex<Option<Arc<SystemProxyManager>>>,
 }
 
 impl EngineService {
@@ -25,6 +27,7 @@ impl EngineService {
             accelerator: Mutex::new(None),
             updates: Default::default(),
             event_forwarder: Mutex::new(None),
+            system_proxy: Mutex::new(None),
         }
     }
 }
@@ -41,6 +44,11 @@ impl EngineService {
     async fn stop(&self) {
         if let Some(accelerator) = self.accelerator.lock().await.take() {
             accelerator.stop().await;
+        }
+        if let Some(system_proxy) = self.system_proxy.lock().await.take() {
+            if let Err(error) = system_proxy.disable().await {
+                tracing::warn!(%error, "Failed to disable system proxy during engine shutdown");
+            }
         }
         if let Some(event_forwarder) = self.event_forwarder.lock().await.take() {
             event_forwarder.abort();
@@ -64,6 +72,8 @@ impl EngineApi for EngineService {
             return Err(EngineError::Message("engine is already initialized".into()));
         }
         let updates = self.updates.clone();
+        let system_proxy = SystemProxyManager::new(options.auto_system_proxy);
+        *self.system_proxy.lock().await = Some(system_proxy.clone());
         tracing::info!(configured = config.is_some(), "Initializing engine core");
         let accelerator = AcceleratorCore::new_with_proxy_port(config, mixed_proxy_port);
         let events = accelerator.subscribe();
@@ -75,6 +85,7 @@ impl EngineApi for EngineService {
             accelerator.clone(),
             events,
             updates,
+            system_proxy,
         ));
         *self.event_forwarder.lock().await = Some(event_forwarder);
         tracing::info!("Engine core initialized");
@@ -108,11 +119,24 @@ async fn forward_events(
     accelerator: Arc<AcceleratorCore>,
     mut events: broadcast::Receiver<AcceleratorEvent>,
     updates: rch::broadcast::Sender<EngineUpdate>,
+    system_proxy: Arc<SystemProxyManager>,
 ) {
+    let mut last_proxy_error = None;
     loop {
         let Some(event) = receive_accelerator_event(&mut events).await else {
             break;
         };
+        if !sync_system_proxy_for_event(
+            &accelerator,
+            &system_proxy,
+            &updates,
+            &event,
+            &mut last_proxy_error,
+        )
+        .await
+        {
+            break;
+        }
         if !publish_engine_event(&accelerator, &updates, event).await {
             tracing::debug!("Engine event receiver disconnected");
             break;
@@ -133,6 +157,38 @@ async fn receive_accelerator_event(
             Some(AcceleratorEvent::StatusChanged)
         }
         Err(broadcast::error::RecvError::Closed) => None,
+    }
+}
+
+async fn sync_system_proxy_for_event(
+    accelerator: &Arc<AcceleratorCore>,
+    system_proxy: &Arc<SystemProxyManager>,
+    updates: &rch::broadcast::Sender<EngineUpdate>,
+    event: &AcceleratorEvent,
+    last_proxy_error: &mut Option<String>,
+) -> bool {
+    let result = match event {
+        AcceleratorEvent::StatusChanged => {
+            let snapshot = accelerator.snapshot().await;
+            let proxy = accelerator.proxy_info().await;
+            system_proxy.sync_automatic(snapshot, proxy).await
+        }
+        AcceleratorEvent::Reconnecting
+        | AcceleratorEvent::Disconnected
+        | AcceleratorEvent::Failed(_) => system_proxy.disable().await,
+        AcceleratorEvent::TunFailed(_) | AcceleratorEvent::ProxyFailed(_) => Ok(false),
+    };
+
+    match result {
+        Err(error) if last_proxy_error.as_deref() != Some(error.as_str()) => {
+            *last_proxy_error = Some(error.clone());
+            publish_engine_event(accelerator, updates, AcceleratorEvent::ProxyFailed(error)).await
+        }
+        Err(_) => true,
+        Ok(_) => {
+            *last_proxy_error = None;
+            true
+        }
     }
 }
 
