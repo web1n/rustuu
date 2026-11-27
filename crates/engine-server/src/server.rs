@@ -10,6 +10,7 @@ use tokio::task::JoinHandle;
 
 use crate::snapshot::{engine_status, engine_update};
 use crate::system_proxy::SystemProxyManager;
+use rustuu_common::AccelerationPhase;
 use rustuu_engine_ipc::api::{EngineApi, EngineApiServerShared};
 use rustuu_engine_ipc::{EngineError, EngineOptions, EngineStatus, EngineUpdate};
 use uu_control::ControlConfig;
@@ -86,6 +87,7 @@ impl EngineApi for EngineService {
             events,
             updates,
             system_proxy,
+            options.auto_tun,
         ));
         *self.event_forwarder.lock().await = Some(event_forwarder);
         tracing::info!("Engine core initialized");
@@ -120,12 +122,31 @@ async fn forward_events(
     mut events: broadcast::Receiver<AcceleratorEvent>,
     updates: rch::broadcast::Sender<EngineUpdate>,
     system_proxy: Arc<SystemProxyManager>,
+    auto_tun: bool,
 ) {
     let mut last_proxy_error = None;
+    let mut auto_tun_attempted = false;
     loop {
         let Some(event) = receive_accelerator_event(&mut events).await else {
             break;
         };
+        if matches!(
+            &event,
+            AcceleratorEvent::Reconnecting | AcceleratorEvent::Disconnected
+        ) {
+            auto_tun_attempted = false;
+        }
+        if !maybe_start_automatic_tun(
+            &accelerator,
+            &updates,
+            &event,
+            auto_tun,
+            &mut auto_tun_attempted,
+        )
+        .await
+        {
+            break;
+        }
         if !sync_system_proxy_for_event(
             &accelerator,
             &system_proxy,
@@ -158,6 +179,42 @@ async fn receive_accelerator_event(
         }
         Err(broadcast::error::RecvError::Closed) => None,
     }
+}
+
+async fn maybe_start_automatic_tun(
+    accelerator: &Arc<AcceleratorCore>,
+    updates: &rch::broadcast::Sender<EngineUpdate>,
+    event: &AcceleratorEvent,
+    auto_tun: bool,
+    attempted: &mut bool,
+) -> bool {
+    if !rustuu_accelerator_core::TUN_SUPPORTED
+        || !auto_tun
+        || !matches!(event, AcceleratorEvent::StatusChanged)
+    {
+        return true;
+    }
+
+    let snapshot = accelerator.snapshot().await;
+    if accelerator.is_reconnecting() {
+        return true;
+    }
+    if !snapshot.connected || snapshot.phase != AccelerationPhase::Active {
+        *attempted = false;
+        let _ = accelerator.stop_tun().await;
+        return true;
+    }
+    if *attempted {
+        return true;
+    }
+    *attempted = true;
+
+    let Err(error) = accelerator.start_tun().await else {
+        return true;
+    };
+    let published =
+        publish_engine_event(accelerator, updates, AcceleratorEvent::TunFailed(error)).await;
+    published
 }
 
 async fn sync_system_proxy_for_event(
