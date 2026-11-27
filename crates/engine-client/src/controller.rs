@@ -147,3 +147,33 @@ impl EngineController {
         .map_err(|_| "engine process startup timed out".to_string())?
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tokio::time::timeout;
+
+    #[tokio::test(start_paused = true)]
+    async fn stop_interrupts_supervisor_restart_backoff() {
+        let mut controller = EngineController::new(None);
+        Arc::get_mut(&mut controller)
+            .expect("controller should not be shared before start")
+            .executable = Err("forced startup failure".into());
+        let mut events = controller.subscribe();
+        controller.start();
+
+        timeout(Duration::from_secs(1), async {
+            loop {
+                if matches!(events.recv().await, Ok(EngineEvent::Failed(_))) {
+                    break;
+                }
+            }
+        })
+        .await
+        .expect("supervisor should report its failed start");
+
+        timeout(Duration::from_millis(499), controller.stop())
+            .await
+            .expect("stop should cancel the 500 ms restart wait")
+    }
+}
