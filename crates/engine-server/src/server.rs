@@ -281,3 +281,91 @@ pub(crate) async fn serve(socket_path: &Path) -> Result<(), String> {
     tracing::info!("Engine IPC server stopped");
     result
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rustuu_engine_ipc::api::EngineApiClient;
+    use rustuu_engine_ipc::{EngineEvent, EngineSnapshot};
+    use tokio::time::{timeout, Duration};
+
+    #[tokio::test]
+    async fn remoc_loopback_returns_service_errors_and_closes_after_peer_disconnect() {
+        let (server_stream, client_stream) = tokio::io::duplex(64 * 1024);
+        let (server_reader, server_writer) = tokio::io::split(server_stream);
+        let (client_reader, client_writer) = tokio::io::split(client_stream);
+        let service = Arc::new(EngineService::new());
+        let (server, client) =
+            EngineApiServerShared::<_, remoc::codec::Default>::new(service.clone());
+        let server_service = service.clone();
+        let server_task = tokio::spawn(async move {
+            Connect::io(Cfg::default(), server_reader, server_writer)
+                .provide(client)
+                .await
+                .unwrap();
+            let result = server.serve().await;
+            server_service.stop().await;
+            result
+        });
+
+        let api: EngineApiClient = Connect::io(Cfg::default(), client_reader, client_writer)
+            .consume()
+            .await
+            .unwrap();
+
+        let snapshot = api.snapshot().await.unwrap_err();
+        assert!(matches!(
+            snapshot,
+            EngineError::Message(message) if message == "engine has not been initialized"
+        ));
+        let bound_check = api.request_bound_check().await.unwrap_err();
+        assert!(matches!(
+            bound_check,
+            EngineError::Message(message) if message == "engine has not been initialized"
+        ));
+        let reconnect = api.reconnect().await.unwrap_err();
+        assert!(matches!(
+            reconnect,
+            EngineError::Message(message) if message == "engine has not been initialized"
+        ));
+
+        let mut updates = api.subscribe().await.unwrap();
+        service
+            .updates
+            .send(EngineUpdate {
+                event: EngineEvent::TunFailed("TUN setup failed".into()),
+                status: EngineStatus {
+                    snapshot: EngineSnapshot {
+                        connected: true,
+                        bound: Some(true),
+                        connected_nodes: 2,
+                        phase: rustuu_common::AccelerationPhase::Active,
+                        game: Some("game".into()),
+                        zone: Some("zone".into()),
+                    },
+                    reconnecting: true,
+                },
+            })
+            .unwrap();
+        let update = timeout(Duration::from_secs(1), updates.recv())
+            .await
+            .expect("IPC event should arrive")
+            .expect("IPC event stream should remain connected");
+        assert!(matches!(
+            update.event,
+            EngineEvent::TunFailed(message) if message == "TUN setup failed"
+        ));
+        assert!(update.status.reconnecting);
+        assert_eq!(update.status.snapshot.connected_nodes, 2);
+        assert_eq!(
+            update.status.snapshot.phase,
+            rustuu_common::AccelerationPhase::Active
+        );
+
+        drop(api);
+        let _server_result = timeout(Duration::from_secs(1), server_task)
+            .await
+            .expect("server should finish after its IPC peer disconnects")
+            .expect("server task should join cleanly");
+    }
+}
