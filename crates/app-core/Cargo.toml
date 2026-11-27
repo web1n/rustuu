@@ -1,0 +1,26 @@
+[package]
+name = "rustuu-app-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+dirs.workspace = true
+hex.workspace = true
+hostname.workspace = true
+netip.workspace = true
+rustuu-common = { path = "../common" }
+rustuu-control-client = { path = "../control-client" }
+rustuu-engine-client = { path = "../engine-client" }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+uu-control = { path = "../uu-control" }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
