@@ -1,3 +1,4 @@
+mod commands;
 mod status;
 mod supervisor;
 
@@ -126,4 +127,23 @@ impl EngineController {
         self.reconnecting.load(Ordering::Acquire)
     }
 
+    pub(super) async fn wait_for_client(&self) -> Result<Arc<EngineClient>, String> {
+        let mut process = self.process.subscribe();
+        tokio::time::timeout(CLIENT_START_TIMEOUT, async {
+            loop {
+                if let Some(client) = process.borrow().clone() {
+                    return Ok(client);
+                }
+                if !self.started.load(Ordering::Acquire) {
+                    return Err("engine controller is not running".to_string());
+                }
+                process
+                    .changed()
+                    .await
+                    .map_err(|_| "engine process channel closed".to_string())?;
+            }
+        })
+        .await
+        .map_err(|_| "engine process startup timed out".to_string())?
+    }
 }

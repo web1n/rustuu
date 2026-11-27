@@ -122,6 +122,18 @@ impl EngineClient {
         call("snapshot", self.api().await?.snapshot()).await
     }
 
+    pub async fn request_bound_check(&self) -> Result<(), String> {
+        call(
+            "request_bound_check",
+            self.api().await?.request_bound_check(),
+        )
+        .await
+    }
+
+    pub async fn reconnect(&self) -> Result<(), String> {
+        call("reconnect", self.api().await?.reconnect()).await
+    }
+
     pub async fn shutdown(&self) {
         // Dropping the remote API closes the Remoc request channel. The server
         // then returns from `serve()` and stops the accelerator before exiting.
