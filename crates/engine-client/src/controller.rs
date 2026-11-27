@@ -1,0 +1,95 @@
+mod status;
+
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use tokio::sync::{broadcast, watch};
+use tokio::task::JoinHandle;
+use uu_control::ControlConfig;
+
+use crate::client::EngineClient;
+use crate::{EngineEvent, EngineOptions, EngineSnapshot};
+
+const CLIENT_START_TIMEOUT: Duration = Duration::from_secs(30);
+
+pub struct EngineController {
+    pub(super) config: Option<ControlConfig>,
+    pub(super) mixed_proxy_port: u16,
+    pub(super) options: EngineOptions,
+    pub(super) debug: bool,
+    pub(super) executable: Result<PathBuf, String>,
+    pub(super) process: watch::Sender<Option<Arc<EngineClient>>>,
+    pub(super) snapshot: watch::Sender<EngineSnapshot>,
+    pub(super) events: broadcast::Sender<EngineEvent>,
+    pub(super) reconnecting: AtomicBool,
+    pub(super) started: AtomicBool,
+    pub(super) stop_requested: watch::Sender<bool>,
+    pub(super) supervisor: Mutex<Option<JoinHandle<()>>>,
+}
+
+impl EngineController {
+    pub fn new(config: Option<ControlConfig>) -> Arc<Self> {
+        Self::new_with_executable(
+            config,
+            None,
+            EngineOptions::default(),
+            crate::DEFAULT_MIXED_PROXY_PORT,
+            false,
+        )
+    }
+
+    pub fn new_with_executable(
+        config: Option<ControlConfig>,
+        bundled_executable: Option<PathBuf>,
+        options: EngineOptions,
+        mixed_proxy_port: u16,
+        debug: bool,
+    ) -> Arc<Self> {
+        let (process, _) = watch::channel(None);
+        let (snapshot, _) = watch::channel(EngineSnapshot::default());
+        let (events, _) = broadcast::channel(32);
+        let (stop_requested, _) = watch::channel(false);
+        let executable = bundled_executable
+            .filter(|path| path.is_file())
+            .map(Ok)
+            .unwrap_or_else(|| {
+                std::env::current_exe()
+                    .map(|path| {
+                        path.with_file_name(format!(
+                            "rustuu-engine{}",
+                            std::env::consts::EXE_SUFFIX
+                        ))
+                    })
+                    .map_err(|error| format!("failed to locate rustuu-engine: {error}"))
+            });
+        Arc::new(Self {
+            config,
+            mixed_proxy_port,
+            options,
+            debug,
+            executable,
+            process,
+            snapshot,
+            events,
+            reconnecting: AtomicBool::new(false),
+            started: AtomicBool::new(false),
+            stop_requested,
+            supervisor: Mutex::new(None),
+        })
+    }
+
+    pub fn subscribe(&self) -> broadcast::Receiver<EngineEvent> {
+        self.events.subscribe()
+    }
+
+    pub async fn snapshot(&self) -> EngineSnapshot {
+        self.snapshot.borrow().clone()
+    }
+
+    pub fn is_reconnecting(&self) -> bool {
+        self.reconnecting.load(Ordering::Acquire)
+    }
+
+}

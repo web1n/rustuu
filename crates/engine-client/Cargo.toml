@@ -1,0 +1,17 @@
+[package]
+name = "rustuu-engine-client"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+remoc.workspace = true
+rustuu-common = { path = "../common" }
+rustuu-engine-ipc = { path = "../engine-ipc" }
+tempfile.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+uu-control = { path = "../uu-control" }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
