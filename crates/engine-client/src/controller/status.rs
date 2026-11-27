@@ -39,3 +39,61 @@ impl EngineController {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::api::EngineStatus;
+    use tokio::sync::broadcast::error::TryRecvError;
+
+    #[tokio::test]
+    async fn status_updates_publish_only_real_state_changes() {
+        let controller = EngineController::new(None);
+        let mut events = controller.subscribe();
+
+        controller.apply_status(EngineStatus {
+            snapshot: EngineSnapshot::default(),
+            reconnecting: false,
+        });
+        assert!(matches!(events.try_recv(), Err(TryRecvError::Empty)));
+
+        controller.apply_status(EngineStatus {
+            snapshot: EngineSnapshot::default(),
+            reconnecting: true,
+        });
+        assert!(matches!(events.try_recv(), Ok(EngineEvent::StatusChanged)));
+        assert!(controller.is_reconnecting());
+
+        controller.apply_status(EngineStatus {
+            snapshot: EngineSnapshot::default(),
+            reconnecting: true,
+        });
+        assert!(matches!(events.try_recv(), Err(TryRecvError::Empty)));
+    }
+
+    #[tokio::test]
+    async fn updates_forward_events_and_disconnected_resets_state_once() {
+        let controller = EngineController::new(None);
+        let mut events = controller.subscribe();
+        controller.apply_update(EngineUpdate {
+            event: EngineEvent::Failed("offline".into()),
+            status: EngineStatus {
+                snapshot: EngineSnapshot::default(),
+                reconnecting: true,
+            },
+        });
+        assert!(matches!(
+            events.try_recv(),
+            Ok(EngineEvent::Failed(message)) if message == "offline"
+        ));
+        assert!(controller.is_reconnecting());
+
+        controller.set_disconnected();
+        assert!(matches!(events.try_recv(), Ok(EngineEvent::Disconnected)));
+        assert!(!controller.is_reconnecting());
+        assert!(matches!(events.try_recv(), Err(TryRecvError::Empty)));
+
+        controller.set_disconnected();
+        assert!(matches!(events.try_recv(), Err(TryRecvError::Empty)));
+    }
+}
