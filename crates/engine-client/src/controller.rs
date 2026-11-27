@@ -1,4 +1,5 @@
 mod status;
+mod supervisor;
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -82,6 +83,39 @@ impl EngineController {
 
     pub fn subscribe(&self) -> broadcast::Receiver<EngineEvent> {
         self.events.subscribe()
+    }
+
+    pub fn start(self: &Arc<Self>) {
+        if self.started.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        self.stop_requested.send_replace(false);
+        tracing::info!("Starting engine controller");
+        let controller = self.clone();
+        let supervisor = tokio::spawn(async move {
+            controller.supervise().await;
+        });
+        if let Ok(mut slot) = self.supervisor.lock() {
+            *slot = Some(supervisor);
+        } else {
+            supervisor.abort();
+        }
+    }
+
+    pub async fn stop(&self) {
+        self.started.store(false, Ordering::Release);
+        self.stop_requested.send_replace(true);
+        let client = self.process.send_replace(None);
+        if let Some(client) = client.as_ref() {
+            client.shutdown().await;
+            client.wait_for_exit().await;
+        }
+        let supervisor = self.supervisor.lock().ok().and_then(|mut slot| slot.take());
+        if let Some(supervisor) = supervisor {
+            let _ = supervisor.await;
+        }
+        self.set_disconnected();
+        tracing::info!("Engine controller stopped");
     }
 
     pub async fn snapshot(&self) -> EngineSnapshot {
