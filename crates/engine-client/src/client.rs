@@ -254,4 +254,51 @@ mod tests {
         assert_eq!(error, "engine is unavailable");
     }
 
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn terminate_kills_and_reaps_child_process() {
+        let child = Command::new("sleep").arg("30").spawn().unwrap();
+        let client = EngineClient {
+            child: Mutex::new(child),
+            api: Mutex::new(None),
+            _socket_dir: tempfile::tempdir().unwrap(),
+        };
+
+        client.terminate().await;
+
+        let mut child = client.child.lock().await;
+        assert!(child.try_wait().unwrap().is_some());
+    }
+
+    #[cfg(unix)]
+    #[tokio::test(start_paused = true)]
+    async fn wait_for_exit_kills_a_child_that_exceeds_the_grace_period() {
+        let child = Command::new("sleep").arg("30").spawn().unwrap();
+        let client = EngineClient {
+            child: Mutex::new(child),
+            api: Mutex::new(None),
+            _socket_dir: tempfile::tempdir().unwrap(),
+        };
+
+        client.wait_for_exit().await;
+
+        let mut child = client.child.lock().await;
+        assert!(child.try_wait().unwrap().is_some());
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn wait_for_exit_allows_a_child_to_finish_gracefully() {
+        let child = Command::new("sleep").arg("1").spawn().unwrap();
+        let client = EngineClient {
+            child: Mutex::new(child),
+            api: Mutex::new(None),
+            _socket_dir: tempfile::tempdir().unwrap(),
+        };
+
+        client.wait_for_exit().await;
+
+        let mut child = client.child.lock().await;
+        assert!(child.try_wait().unwrap().unwrap().success());
+    }
 }
