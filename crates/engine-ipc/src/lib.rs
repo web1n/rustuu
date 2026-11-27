@@ -1,3 +1,5 @@
+pub mod api;
+
 use rustuu_common::AccelerationPhase;
 use serde::{Deserialize, Serialize};
 
