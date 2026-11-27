@@ -136,3 +136,48 @@ pub(crate) fn generate_device_id(router_mac: &str) -> String {
     let digest = Sha256::digest(format!("rustuu-device:{router_mac}").as_bytes());
     hex::encode(&digest[..8])
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{build_runtime_config, load_settings, save_settings_file};
+    use rustuu_common::{AppPreferences, RouterSettings};
+
+    #[test]
+    fn invalid_router_mac_is_reported_without_panicking() {
+        let settings = RouterSettings {
+            router_mac: Some("invalid".to_string()),
+            sess: None,
+            account: None,
+            avatar: None,
+            preferences: AppPreferences::default(),
+        };
+        let (config, error, mac) = build_runtime_config(&settings);
+        assert!(config.is_none());
+        assert!(error.is_some());
+        assert_eq!(mac, "invalid");
+    }
+
+    #[test]
+    fn malformed_settings_are_preserved_and_reported() {
+        let directory = std::env::temp_dir().join(format!(
+            "rustuu-invalid-config-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir_all(&directory).unwrap();
+        let path = directory.join("config.json");
+        let malformed = b"{ invalid json";
+        std::fs::write(&path, malformed).unwrap();
+
+        let (_, error) = load_settings(&path);
+
+        assert!(error.is_some());
+        assert_eq!(std::fs::read(&path).unwrap(), malformed);
+        assert!(save_settings_file(&path, &RouterSettings::default()).is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), malformed);
+        let _ = std::fs::remove_dir_all(directory);
+    }
+}
