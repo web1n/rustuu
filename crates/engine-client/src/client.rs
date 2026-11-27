@@ -214,3 +214,44 @@ async fn call<T>(
 fn elapsed_ms(started_at: Instant) -> u64 {
     started_at.elapsed().as_millis().min(u128::from(u64::MAX)) as u64
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    struct DropFlag(Arc<AtomicBool>);
+
+    impl Drop for DropFlag {
+        fn drop(&mut self) {
+            self.0.store(true, Ordering::Release);
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn request_timeout_drops_pending_ipc_future() {
+        let dropped = Arc::new(AtomicBool::new(false));
+        let guard = DropFlag(dropped.clone());
+        let error = call("reconnect", async move {
+            let _guard = guard;
+            std::future::pending::<Result<(), EngineError>>().await
+        })
+        .await
+        .expect_err("pending IPC requests must time out");
+
+        assert_eq!(error, "engine request timed out");
+        assert!(dropped.load(Ordering::Acquire));
+    }
+
+    #[tokio::test]
+    async fn remote_request_error_is_returned_to_the_controller() {
+        let error = call::<()>("reconnect", async {
+            Err(EngineError::Message("engine is unavailable".into()))
+        })
+        .await
+        .expect_err("remote errors must remain visible to the controller");
+
+        assert_eq!(error, "engine is unavailable");
+    }
+
+}
