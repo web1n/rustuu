@@ -3,6 +3,7 @@ members = [
     "crates/common",
     "crates/accelerator-core",
     "crates/control-client",
+    "crates/engine-ipc",
     "crates/uu-proto",
     "crates/uu-crypto",
     "crates/uu-control",
@@ -52,6 +53,7 @@ hyper = { version = "1", features = ["client", "http1", "server"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
 prost = "0.14"
 prost-build = "0.14"
+remoc = { version = "0.20", default-features = false, features = ["rtc", "default-codec-postbag"] }
 rc2 = "0.9"
 regex = "1"
 serde = { version = "1", features = ["derive"] }

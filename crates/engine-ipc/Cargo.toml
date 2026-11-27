@@ -1,0 +1,12 @@
+[package]
+name = "rustuu-engine-ipc"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+remoc.workspace = true
+rustuu-common = { path = "../common" }
+serde.workspace = true
+thiserror.workspace = true
+uu-control = { path = "../uu-control" }
