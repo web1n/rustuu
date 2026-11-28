@@ -1,0 +1,39 @@
+{
+	"name": "rustuu",
+	"private": true,
+	"version": "0.1.0",
+	"type": "module",
+	"engines": {
+		"node": "^20.19.0 || >=22.12.0"
+	},
+	"scripts": {
+		"dev": "vite --port 1420",
+		"build": "tsc && vite build",
+		"format": "prettier --write index.html src-frontend",
+		"preview": "vite preview --port 1420",
+		"tauri": "tauri",
+		"tauri:dev": "tauri dev --config src-tauri/tauri.conf.json",
+		"tauri:build": "tauri build --config src-tauri/tauri.conf.json"
+	},
+	"dependencies": {
+		"@tauri-apps/api": "3.0.0-alpha.3",
+		"naive-ui": "^2.45.3",
+		"vue": "^3.5.46"
+	},
+	"devDependencies": {
+		"@tailwindcss/vite": "^4.3.5",
+		"@tauri-apps/cli": "3.0.0-alpha.6",
+		"@types/node": "^26.6.6",
+		"@vitejs/plugin-vue": "^6.0.11",
+		"prettier": "^3.10.1",
+		"sharp": "^0.35.5",
+		"svgo": "^4.1.0",
+		"tailwindcss": "^4.3.5",
+		"typescript": "^7.0.2",
+		"unplugin-auto-import": "^21.1.0",
+		"unplugin-vue-components": "^32.1.0",
+		"vite": "^8.3.8",
+		"vite-plugin-image-optimizer": "^2.0.3"
+	},
+	"packageManager": "yarn@4.19.0"
+}
