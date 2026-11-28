@@ -94,6 +94,28 @@ export function useAppController(notify: AppNotifier) {
 		}
 	}
 
+	async function startAcceleration(): Promise<void> {
+		if (busy.value || operation.value !== 'idle' || !gameId.value || !zoneSelection.value.zoneId) {
+			return;
+		}
+
+		operation.value = 'starting';
+		clearAccelerationTimer();
+
+		try {
+			status.value = await command('start_acceleration', {
+				gameId: gameId.value,
+				zoneId: zoneSelection.value.zoneId,
+				serverId: zoneSelection.value.serverId,
+			});
+			settleAccelerationOperation('starting');
+		} catch (error) {
+			notify('error', String(error));
+			await readStatus(false, false);
+			operation.value = 'idle';
+		}
+	}
+
 	const accelerationStatus = computed(() => {
 		if (operation.value === 'stopping') return { text: 'Stopping', type: 'warning' as const };
 		if (status.value.acceleration.phase === 'starting')
@@ -132,5 +154,6 @@ export function useAppController(notify: AppNotifier) {
 		zoneSelection,
 		zones,
 		accelerationStatus,
+		startAcceleration,
 	};
 }
