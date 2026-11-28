@@ -3,6 +3,7 @@ mod catalog;
 mod config;
 mod error;
 mod events;
+mod settings;
 mod state;
 mod status;
 
