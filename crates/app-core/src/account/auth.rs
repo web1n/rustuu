@@ -76,3 +76,57 @@ impl AppCore {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static NEXT_CONFIG_ID: AtomicU64 = AtomicU64::new(0);
+
+    fn config_dir() -> std::path::PathBuf {
+        std::env::temp_dir().join(format!(
+            "rustuu-auth-{}-{}",
+            std::process::id(),
+            NEXT_CONFIG_ID.fetch_add(1, Ordering::Relaxed)
+        ))
+    }
+
+    #[tokio::test]
+    async fn verification_code_cooldown_rejects_before_control_request() {
+        let config_dir = config_dir();
+        let app = AppCore::load(config_dir.join("config.json"));
+        *app.code_requested_at.lock().await = Some(Instant::now());
+
+        let error = app
+            .request_verification_code("13800138000", "86")
+            .await
+            .expect_err("a recent successful request must be rate limited");
+        assert!(
+            matches!(&error, AppError::Validation(message) if message.contains("too frequent"))
+        );
+        assert!(error.to_string().contains("retry in"));
+
+        let _ = std::fs::remove_dir_all(config_dir);
+    }
+
+    #[tokio::test]
+    async fn verification_code_cooldown_serializes_concurrent_requests() {
+        let config_dir = config_dir();
+        let app = AppCore::load(config_dir.join("config.json"));
+
+        let mut first_request = app.lock_code_request().await.unwrap();
+        let waiting_app = app.clone();
+        let second_request =
+            tokio::spawn(async move { waiting_app.lock_code_request().await.map(|_| ()) });
+        tokio::task::yield_now().await;
+        *first_request = Some(Instant::now());
+        drop(first_request);
+
+        assert!(matches!(
+            second_request.await.unwrap(),
+            Err(AppError::Validation(message)) if message.contains("too frequent")
+        ));
+        let _ = std::fs::remove_dir_all(config_dir);
+    }
+}

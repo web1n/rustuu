@@ -128,3 +128,76 @@ pub(super) fn account_name(login: &Value, userinfo: &Value) -> Option<String> {
         })
         .map(str::to_string)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{account_name, save_router_session, set_account_profile};
+    use crate::state::AppCore;
+    use serde_json::json;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[test]
+    fn account_name_prefers_login_account() {
+        let login = json!({"user_info": {"account": "user@example.com"}});
+        let userinfo = json!({"nickname": "nickname"});
+        assert_eq!(
+            account_name(&login, &userinfo).as_deref(),
+            Some("user@example.com")
+        );
+    }
+
+    #[test]
+    fn account_name_falls_back_to_router_profile() {
+        let login = json!({});
+        let userinfo = json!({"mobile": "13800138000"});
+        assert_eq!(
+            account_name(&login, &userinfo).as_deref(),
+            Some("13800138000")
+        );
+    }
+
+    #[test]
+    fn profile_cache_is_written_with_router_session_and_private_permissions() {
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let directory =
+            std::env::temp_dir().join(format!("rustuu-profile-{}-{nonce}", std::process::id()));
+        let path = directory.join("config.json");
+        let app = AppCore::load(path.clone());
+
+        set_account_profile(
+            &app,
+            &json!({
+                "user_info": {"nickname": "player"},
+                "avatar_url": "https://example.test/avatar.png"
+            }),
+            None,
+            None,
+        )
+        .unwrap();
+        save_router_session(&app, Some("router-session".into())).unwrap();
+
+        let saved: rustuu_common::RouterSettings =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(saved.sess.as_deref(), Some("router-session"));
+        assert_eq!(saved.account.as_deref(), Some("player"));
+        assert_eq!(
+            saved.avatar.as_deref(),
+            Some("https://example.test/avatar.png")
+        );
+        assert_eq!(
+            saved.router_mac.as_deref(),
+            Some(app.config.as_ref().unwrap().router_mac.as_str())
+        );
+
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let permissions = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+            assert_eq!(permissions, 0o600);
+        }
+        let _ = std::fs::remove_dir_all(directory);
+    }
+}
