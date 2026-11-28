@@ -114,6 +114,41 @@ export function useCatalog(command: TauriCommand, status: Ref<AppStatus>, inTaur
 		zoneSelection.value = { zoneId, serverId };
 	}
 
+	watch(
+		() => status.value.acceleration.game,
+		(gameName) => {
+			if (!gameName || !catalog.value) return;
+			const game = catalog.value.games.find((item) => item.name === gameName);
+			if (!game) return;
+			const sameGame = gameId.value === game.id;
+			gameId.value = game.id;
+			const zone = game.zones.find((item) => item.name === status.value.acceleration.zone);
+			const zoneId = zone?.id || preferredZoneId(game);
+			const selectedZone = zone || preferredZone(game);
+			const serverId =
+				!sameGame || !serverBelongsToZone(selectedZone, zoneSelection.value.serverId)
+					? preferredServerId(selectedZone)
+					: zoneSelection.value.serverId;
+			zoneSelection.value = { zoneId, serverId };
+		},
+	);
+
+	watch(
+		() => status.value.acceleration.zone,
+		(zoneName) => {
+			if (!zoneName || !selectedGame.value) return;
+			const zone = selectedGame.value.zones.find((item) => item.name === zoneName);
+			if (zone) {
+				zoneSelection.value = {
+					zoneId: zone.id,
+					serverId: serverBelongsToZone(zone, zoneSelection.value.serverId)
+						? zoneSelection.value.serverId
+						: preferredServerId(zone),
+				};
+			}
+		},
+	);
+
 	return {
 		catalog,
 		gameId,
