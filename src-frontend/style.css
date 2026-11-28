@@ -1,0 +1,13 @@
+@import 'tailwindcss';
+
+#app {
+	min-height: 100dvh;
+}
+
+input,
+textarea,
+[contenteditable='true'] {
+	-webkit-user-select: text;
+	user-select: text;
+}
+
