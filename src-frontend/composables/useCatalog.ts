@@ -149,6 +149,26 @@ export function useCatalog(command: TauriCommand, status: Ref<AppStatus>, inTaur
 		},
 	);
 
+	watch(gameId, (value) => {
+		if (!value) {
+			zoneSelection.value = { zoneId: '', serverId: null };
+			return;
+		}
+		const currentZone = findZone(selectedGame.value, zoneSelection.value.zoneId);
+		if (!zones.value.some((zone) => zone.zoneId === zoneSelection.value.zoneId)) {
+			const zone = preferredZone(selectedGame.value);
+			zoneSelection.value = {
+				zoneId: zone?.id || preferredZoneId(selectedGame.value),
+				serverId: preferredServerId(zone),
+			};
+		} else if (!serverBelongsToZone(currentZone, zoneSelection.value.serverId)) {
+			zoneSelection.value = {
+				zoneId: zoneSelection.value.zoneId,
+				serverId: preferredServerId(currentZone),
+			};
+		}
+	});
+
 	return {
 		catalog,
 		gameId,
