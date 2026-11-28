@@ -261,3 +261,31 @@ fn publish_accelerator_event(events: &broadcast::Sender<AppEvent>, event: Engine
     };
     let _ = events.send(event);
 }
+
+#[cfg(test)]
+mod tests {
+    use super::AppCore;
+    use std::time::Duration;
+    use tokio::time::timeout;
+
+    #[tokio::test]
+    async fn start_is_idempotent_and_shutdown_reaps_background_tasks() {
+        let directory = tempfile::tempdir().unwrap();
+        let app = AppCore::load(directory.path().join("config.json"));
+
+        app.start();
+        app.start();
+        assert!(app.account_monitor_task.lock().unwrap().is_some());
+        assert!(app.event_forwarder_task.lock().unwrap().is_some());
+
+        timeout(Duration::from_secs(2), app.shutdown())
+            .await
+            .expect("AppCore shutdown should finish promptly");
+        assert!(app.account_monitor_task.lock().unwrap().is_none());
+        assert!(app.event_forwarder_task.lock().unwrap().is_none());
+
+        app.start();
+        assert!(app.account_monitor_task.lock().unwrap().is_none());
+        assert!(app.event_forwarder_task.lock().unwrap().is_none());
+    }
+}
