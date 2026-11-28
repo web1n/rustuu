@@ -6,6 +6,7 @@ type CommandMap = {
 	get_status: { args: undefined; result: AppStatus };
 	check_account_session: { args: undefined; result: AppStatus };
 	reconnect: { args: undefined; result: AppStatus };
+	get_game_catalog: { args: undefined; result: CatalogResponse };
 };
 
 type CommandArgs<K extends keyof CommandMap> = CommandMap[K]['args'] extends undefined

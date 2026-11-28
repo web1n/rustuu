@@ -76,11 +76,50 @@ export function useCatalog(command: TauriCommand, status: Ref<AppStatus>, inTaur
 		zoneSelection.value = { zoneId: '', serverId: null };
 	}
 
+	async function loadCatalog(): Promise<void> {
+		if (!inTauri) return;
+
+		const response = await command('get_game_catalog');
+		catalog.value = response.catalog;
+		if (!catalog.value) {
+			clearCatalog();
+			return;
+		}
+
+		const activeGame = catalog.value.games.find(
+			(game) => game.name === status.value.acceleration.game,
+		);
+		const savedGame = response.selection?.game_id
+			? catalog.value.games.find((game) => game.id === response.selection?.game_id)
+			: undefined;
+		const currentGame = catalog.value.games.find((game) => game.id === gameId.value);
+		const selected = activeGame || savedGame || currentGame;
+
+		gameId.value = selected?.id || '';
+
+		const activeZone = selected?.zones.find((zone) => zone.name === status.value.acceleration.zone);
+		const savedZone = response.selection?.zone_id
+			? selected?.zones.find((zone) => zone.id === response.selection?.zone_id)
+			: undefined;
+		let zoneId = activeZone?.id || savedZone?.id || zoneSelection.value.zoneId;
+
+		if (!zoneId || !zones.value.some((zone) => zone.zoneId === zoneId)) {
+			zoneId = preferredZoneId(selected);
+		}
+
+		const selectedZone = findZone(selected, zoneId);
+		const serverId = serverBelongsToZone(selectedZone, response.selection?.server_id ?? null)
+			? (response.selection?.server_id ?? null)
+			: preferredServerId(selectedZone);
+		zoneSelection.value = { zoneId, serverId };
+	}
+
 	return {
 		catalog,
 		gameId,
 		zoneSelection,
 		zones,
 		clearCatalog,
+		loadCatalog,
 	};
 }
