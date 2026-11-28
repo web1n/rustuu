@@ -29,11 +29,15 @@ const previewStatus: AppStatus = {
 	message: null,
 };
 
+type Operation = 'idle' | 'starting' | 'stopping';
+const ACCELERATION_OPERATION_TIMEOUT_MS = 5_000;
 
 export function useAppController(notify: AppNotifier) {
 	const inTauri = isTauriRuntime();
 	const status = ref<AppStatus>(previewStatus);
 	const busy = ref(inTauri);
+	const operation = ref<Operation>('idle');
+	let accelerationTimer: number | undefined;
 
 	async function command<K extends TauriCommandName>(
 		name: K,
@@ -46,6 +50,27 @@ export function useAppController(notify: AppNotifier) {
 
 	const catalog = useCatalog(command, status, inTauri);
 	const { catalog: gameCatalog, gameId, zoneSelection, zones, clearCatalog, loadCatalog } = catalog;
+
+	function clearAccelerationTimer(): void {
+		if (accelerationTimer === undefined) return;
+		window.clearTimeout(accelerationTimer);
+		accelerationTimer = undefined;
+	}
+
+	function settleAccelerationOperation(operationName: Exclude<Operation, 'idle'>): void {
+		const completed =
+			(operationName === 'starting' && status.value.acceleration.phase !== 'idle') ||
+			(operationName === 'stopping' && status.value.acceleration.phase === 'idle');
+		if (completed) {
+			operation.value = 'idle';
+			return;
+		}
+
+		accelerationTimer = window.setTimeout(() => {
+			if (operation.value === operationName) operation.value = 'idle';
+			accelerationTimer = undefined;
+		}, ACCELERATION_OPERATION_TIMEOUT_MS);
+	}
 
 	async function readStatus(showMessage = false, reportError = true): Promise<boolean> {
 		try {
@@ -69,6 +94,16 @@ export function useAppController(notify: AppNotifier) {
 		}
 	}
 
+	const accelerationStatus = computed(() => {
+		if (operation.value === 'stopping') return { text: 'Stopping', type: 'warning' as const };
+		if (status.value.acceleration.phase === 'starting')
+			return { text: 'Starting', type: 'warning' as const };
+		if (status.value.acceleration.phase === 'active')
+			return { text: 'Active', type: 'success' as const };
+		if (operation.value === 'starting') return { text: 'Connecting', type: 'warning' as const };
+		return { text: 'Inactive', type: 'default' as const };
+	});
+
 	async function initialize(): Promise<void> {
 		if (!inTauri) {
 			busy.value = false;
@@ -91,9 +126,11 @@ export function useAppController(notify: AppNotifier) {
 	return {
 		status,
 		busy,
+		operation,
 		gameCatalog,
 		gameId,
 		zoneSelection,
 		zones,
+		accelerationStatus,
 	};
 }
