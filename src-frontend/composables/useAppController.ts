@@ -6,6 +6,7 @@ import {
 	type TauriCommandName,
 	type TauriCommandResult,
 } from '../services/tauri';
+import { useCatalog } from './useCatalog';
 import type {
 	AppNotifier,
 	AppSettings,
@@ -43,10 +44,24 @@ export function useAppController(notify: AppNotifier) {
 		throw new Error('This action is unavailable in browser preview');
 	}
 
+	const catalog = useCatalog(command, status, inTauri);
+	const { catalog: gameCatalog, gameId, zoneSelection, zones, clearCatalog, loadCatalog } = catalog;
+
 	async function readStatus(showMessage = false, reportError = true): Promise<boolean> {
 		try {
 			status.value = await command('get_status');
+			if (!status.value.is_bound) clearCatalog();
 			if (showMessage && status.value.message) notify('info', status.value.message);
+			return true;
+		} catch (error) {
+			if (reportError) notify('error', String(error));
+			return false;
+		}
+	}
+
+	async function reloadCatalog(reportError = true): Promise<boolean> {
+		try {
+			await loadCatalog();
 			return true;
 		} catch (error) {
 			if (reportError) notify('error', String(error));
@@ -61,6 +76,7 @@ export function useAppController(notify: AppNotifier) {
 		}
 		try {
 			status.value = await command('get_status');
+			await reloadCatalog(false);
 		} catch {
 			await readStatus(false, false);
 		} finally {
@@ -75,5 +91,9 @@ export function useAppController(notify: AppNotifier) {
 	return {
 		status,
 		busy,
+		gameCatalog,
+		gameId,
+		zoneSelection,
+		zones,
 	};
 }
