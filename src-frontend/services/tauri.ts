@@ -1,0 +1,38 @@
+import { invoke } from '@tauri-apps/api/core';
+import { listen, type UnlistenFn } from '@tauri-apps/api/event';
+import type { AppStatus, CatalogResponse, SettingDefinition, SettingValue } from '../types';
+
+type CommandMap = {
+	get_status: { args: undefined; result: AppStatus };
+	check_account_session: { args: undefined; result: AppStatus };
+	reconnect: { args: undefined; result: AppStatus };
+};
+
+type CommandArgs<K extends keyof CommandMap> = CommandMap[K]['args'] extends undefined
+	? []
+	: [args: CommandMap[K]['args']];
+type CommandResult<K extends keyof CommandMap> = CommandMap[K]['result'];
+
+export type TauriCommandName = keyof CommandMap;
+export type TauriCommandArgs<K extends TauriCommandName> = CommandArgs<K>;
+export type TauriCommandResult<K extends TauriCommandName> = CommandResult<K>;
+
+export type TauriCommand = <K extends keyof CommandMap>(
+	command: K,
+	...args: CommandArgs<K>
+) => Promise<CommandResult<K>>;
+
+export function isTauriRuntime(): boolean {
+	return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+}
+
+export function invokeTauri<K extends keyof CommandMap>(
+	command: K,
+	...args: CommandArgs<K>
+): Promise<CommandResult<K>> {
+	if (!isTauriRuntime()) {
+		return Promise.reject(new Error('Tauri runtime is not available'));
+	}
+	return invoke<CommandResult<K>>(command, args[0] as Record<string, unknown> | undefined);
+}
+
