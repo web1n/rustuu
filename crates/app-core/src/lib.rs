@@ -1,8 +1,10 @@
+mod acceleration;
 mod account;
 mod catalog;
 mod config;
 mod error;
 mod events;
+mod session;
 mod settings;
 mod state;
 mod status;
