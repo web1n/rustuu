@@ -95,3 +95,58 @@ impl AppCore {
             .map_err(|error| AppError::Validation(error.to_string()))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rustuu_common::AccountServiceState;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[tokio::test]
+    async fn acceleration_commands_stop_at_each_account_and_binding_gate() {
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let config_dir = std::env::temp_dir().join(format!(
+            "rustuu-acceleration-{}-{nonce}",
+            std::process::id()
+        ));
+        let config_path = config_dir.join("config.json");
+        let app = AppCore::load(config_path);
+
+        assert!(matches!(
+            app.start_acceleration("game".into(), "zone".into(), None)
+                .await,
+            Err(AppError::AccountServiceUnavailable)
+        ));
+        assert!(matches!(
+            app.stop_acceleration().await,
+            Err(AppError::AccountServiceUnavailable)
+        ));
+
+        app.set_account_service_state(AccountServiceState::Available);
+        assert!(matches!(
+            app.start_acceleration("game".into(), "zone".into(), None)
+                .await,
+            Err(AppError::AccountSessionInvalid)
+        ));
+        assert!(matches!(
+            app.stop_acceleration().await,
+            Err(AppError::AccountSessionInvalid)
+        ));
+
+        app.set_account_session_valid(true);
+        assert!(matches!(
+            app.start_acceleration("game".into(), "zone".into(), None)
+                .await,
+            Err(AppError::AccelerationServiceNotReady)
+        ));
+        assert!(matches!(
+            app.stop_acceleration().await,
+            Err(AppError::AccelerationServiceNotReady)
+        ));
+
+        let _ = std::fs::remove_dir_all(config_dir);
+    }
+}
