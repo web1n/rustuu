@@ -126,6 +126,77 @@ impl AppCore {
         self.events.subscribe()
     }
 
+    pub fn start(self: &Arc<Self>) {
+        let mut started = self
+            .started
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if *started {
+            return;
+        }
+        *started = true;
+
+        tracing::info!(
+            router_type = uu_control::UU_ROUTER_TYPE,
+            router_model = uu_control::UU_ROUTER_MODEL,
+            router_mac = %self.router_mac,
+            "Router identity"
+        );
+        let account_monitor =
+            account::start_session_monitor(self, self.account_monitor_cancel.clone());
+        *self
+            .account_monitor_task
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(account_monitor);
+
+        let mut updates = self.accelerator.subscribe();
+        self.accelerator.start();
+        let events = self.events.clone();
+        let cancellation = self.event_forwarder_cancel.clone();
+        let event_forwarder = tokio::spawn(async move {
+            loop {
+                tokio::select! {
+                    _ = cancellation.cancelled() => break,
+                    event = updates.recv() => match event {
+                        Ok(event) => publish_accelerator_event(&events, event),
+                        Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                        Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+                    }
+                }
+            }
+        });
+        *self
+            .event_forwarder_task
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(event_forwarder);
+    }
+
+    pub async fn shutdown(&self) {
+        *self
+            .started
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = true;
+        self.account_monitor_cancel.cancel();
+        self.accelerator.stop().await;
+        self.event_forwarder_cancel.cancel();
+
+        let account_monitor = self
+            .account_monitor_task
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take();
+        let event_forwarder = self
+            .event_forwarder_task
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take();
+        for task in [account_monitor, event_forwarder].into_iter().flatten() {
+            if let Err(error) = task.await {
+                tracing::warn!(%error, "AppCore background task failed during shutdown");
+            }
+        }
+    }
+
     pub(crate) fn set_account_service_state(&self, state: AccountServiceState) {
         let changed = self
             .account_state
@@ -180,4 +251,13 @@ impl AppCore {
     pub(crate) fn emit_status_changed(&self) {
         let _ = self.events.send(AppEvent::StatusChanged);
     }
+}
+
+fn publish_accelerator_event(events: &broadcast::Sender<AppEvent>, event: EngineEvent) {
+    let event = match event {
+        EngineEvent::TunFailed(message) => AppEvent::TunFailed(message),
+        EngineEvent::ProxyFailed(message) => AppEvent::ProxyFailed(message),
+        _ => AppEvent::StatusChanged,
+    };
+    let _ = events.send(event);
 }
