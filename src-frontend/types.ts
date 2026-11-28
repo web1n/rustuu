@@ -74,3 +74,19 @@ export type AppStatus = {
 export type AppNoticeKind = 'success' | 'error' | 'info' | 'warning';
 export type AppNotifier = (kind: AppNoticeKind, text: string) => void;
 
+export type SettingValue = boolean | number | string;
+
+export type AppSettings = Record<string, SettingValue>;
+
+export type SettingType =
+	| { kind: 'boolean' }
+	| { kind: 'text' }
+	| { kind: 'number'; min: number; max: number };
+
+export type SettingDefinition = {
+	key: string;
+	label: string;
+	group: string;
+	setting_type: SettingType;
+	default: string | number | boolean;
+};
