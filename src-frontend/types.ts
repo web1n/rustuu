@@ -10,6 +10,55 @@ export type AccelerationStatus = {
 	zone: string | null;
 };
 
+export type ZoneOption = {
+	id: string;
+	name: string;
+	server_id: string | null;
+	server_name: string | null;
+	servers: Array<{
+		id: string;
+		name: string;
+	}>;
+	server_auto: boolean;
+	zone_auto: boolean;
+};
+
+export type ZoneSelection = {
+	zoneId: string;
+	serverId: string | null;
+};
+
+export type ZoneSelectionOption = {
+	key: string;
+	zoneName: string;
+	serverName: string | null;
+	label: string;
+} & ZoneSelection;
+
+export type GameOption = {
+	id: string;
+	name: string;
+	support_fence_mode: number;
+	zones: ZoneOption[];
+};
+
+export type GameCatalog = {
+	games: GameOption[];
+};
+
+export type SavedSelection = {
+	game_id: string | null;
+	game_name: string | null;
+	zone_id: string | null;
+	zone_name: string | null;
+	server_id: string | null;
+};
+
+export type CatalogResponse = {
+	catalog: GameCatalog | null;
+	selection: SavedSelection | null;
+};
+
 export type AppStatus = {
 	connection: 'connected' | 'reconnecting' | 'disconnected';
 	account_service: 'unknown' | 'available' | 'unavailable';
