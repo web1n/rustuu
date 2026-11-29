@@ -1,0 +1,25 @@
+[package]
+name = "rustuu"
+version.workspace = true
+description = "rustuu desktop GUI"
+authors = ["web1n"]
+edition.workspace = true
+license.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "=3.0.0-alpha.4", features = [] }
+
+[dependencies]
+clap.workspace = true
+tauri = { version = "=3.0.0-alpha.6", features = ["tray-icon"] }
+tauri-runtime-wry = "=3.0.0-alpha.6"
+tauri-plugin-single-instance.workspace = true
+tokio = { workspace = true, features = ["signal"] }
+tracing.workspace = true
+tracing-subscriber.workspace = true
+rustuu-app-core = { path = "../crates/app-core" }
+rustuu-common = { path = "../crates/common" }
+serde.workspace = true
+
+[lints.rust]
+unsafe_code = "forbid"

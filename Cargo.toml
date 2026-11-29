@@ -18,6 +18,7 @@ members = [
     "crates/uu-net",
     "crates/uu-tun",
     "crates/uu-account",
+    "src-tauri",
 ]
 resolver = "2"
 
@@ -66,6 +67,7 @@ serde_json = "1"
 sha2 = "0.10"
 smallvec = "1"
 sysproxy = "0.3"
+tauri-plugin-single-instance = "=3.0.0-alpha.3"
 fast-socks5 = "1"
 futures = "0.3"
 hickory-resolver = { version = "0.26", default-features = false, features = ["tokio", "https-ring", "webpki-roots"] }
