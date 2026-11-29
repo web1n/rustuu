@@ -2,11 +2,13 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import {
 	invokeTauri,
 	isTauriRuntime,
+	listenForStatusChanges,
 	type TauriCommandArgs,
 	type TauriCommandName,
 	type TauriCommandResult,
 } from '../services/tauri';
 import { useCatalog } from './useCatalog';
+import { createStatusRefreshScheduler } from './statusRefresh';
 import type {
 	AppNotifier,
 	AppSettings,
@@ -31,6 +33,7 @@ const previewStatus: AppStatus = {
 
 type Operation = 'idle' | 'starting' | 'stopping';
 const ACCELERATION_OPERATION_TIMEOUT_MS = 5_000;
+const STATUS_REFRESH_DEBOUNCE_MS = 50;
 
 export function useAppController(notify: AppNotifier) {
 	const inTauri = isTauriRuntime();
@@ -38,6 +41,7 @@ export function useAppController(notify: AppNotifier) {
 	const busy = ref(inTauri);
 	const operation = ref<Operation>('idle');
 	let accelerationTimer: number | undefined;
+	let statusListener: Promise<() => void> | undefined;
 
 	async function command<K extends TauriCommandName>(
 		name: K,
@@ -159,6 +163,39 @@ export function useAppController(notify: AppNotifier) {
 		return { text: 'Inactive', type: 'default' as const };
 	});
 
+	async function refreshStatusFromEvent(): Promise<void> {
+		const wasAvailable = status.value.account_service === 'available';
+		const wasStarting = status.value.acceleration.phase === 'starting';
+		if (!(await readStatus(false, false))) return;
+		if (
+			operation.value === 'starting' &&
+			(status.value.acceleration.phase !== 'idle' || wasStarting)
+		) {
+			clearAccelerationTimer();
+			operation.value = 'idle';
+		} else if (operation.value === 'stopping' && status.value.acceleration.phase === 'idle') {
+			clearAccelerationTimer();
+			operation.value = 'idle';
+		}
+		if (status.value.account_service === 'available' && (!wasAvailable || !gameCatalog.value)) {
+			await reloadCatalog(false);
+		}
+	}
+
+	const statusRefresh = createStatusRefreshScheduler(
+		() => busy.value,
+		refreshStatusFromEvent,
+		STATUS_REFRESH_DEBOUNCE_MS,
+	);
+
+	function scheduleStatusRefresh(): void {
+		statusRefresh.schedule();
+	}
+
+	watch(busy, (isBusy) => {
+		if (!isBusy) statusRefresh.flushPending();
+	});
+
 	async function initialize(): Promise<void> {
 		if (!inTauri) {
 			busy.value = false;
@@ -176,6 +213,15 @@ export function useAppController(notify: AppNotifier) {
 
 	onMounted(() => {
 		void initialize();
+		if (inTauri) {
+			statusListener = listenForStatusChanges(scheduleStatusRefresh);
+		}
+	});
+
+	onUnmounted(() => {
+		clearAccelerationTimer();
+		statusRefresh.dispose();
+		if (statusListener) void statusListener.then((unlisten) => unlisten());
 	});
 
 	return {

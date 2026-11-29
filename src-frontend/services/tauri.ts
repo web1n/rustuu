@@ -42,3 +42,7 @@ export function invokeTauri<K extends keyof CommandMap>(
 	return invoke<CommandResult<K>>(command, args[0] as Record<string, unknown> | undefined);
 }
 
+export function listenForStatusChanges(handler: () => void): Promise<UnlistenFn> {
+	return listen('status-changed', handler);
+}
+
