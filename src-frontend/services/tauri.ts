@@ -10,6 +10,10 @@ type CommandMap = {
 		args: { phone: string; country: string };
 		result: void;
 	};
+	login_and_bind: {
+		args: { phone: string; country: string; code: string };
+		result: AppStatus;
+	};
 	get_game_catalog: { args: undefined; result: CatalogResponse };
 	stop_acceleration: { args: undefined; result: AppStatus };
 	start_acceleration: {

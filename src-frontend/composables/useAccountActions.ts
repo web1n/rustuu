@@ -62,6 +62,29 @@ export function useAccountActions({
 		}
 	}
 
+	async function login(phone: string, code: string): Promise<boolean> {
+		busy.value = true;
+		loginBusy.value = true;
+		try {
+			status.value = await command('login_and_bind', {
+				phone,
+				country: '86',
+				code,
+			});
+			if (!(await reloadCatalog(false))) {
+				notify('warning', 'Logged in, but the game catalog could not be loaded');
+			}
+			return true;
+		} catch (error) {
+			notify('error', String(error));
+			await readStatus(false, false);
+			return false;
+		} finally {
+			loginBusy.value = false;
+			busy.value = false;
+		}
+	}
+
 	async function refreshSessionAndCatalog(): Promise<void> {
 		try {
 			status.value = await command('check_account_session');
@@ -74,6 +97,7 @@ export function useAccountActions({
 	return {
 		refreshAccountSession,
 		requestCode,
+		login,
 		refreshSessionAndCatalog,
 	};
 }
