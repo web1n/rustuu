@@ -45,6 +45,7 @@ export function useAppController(notify: AppNotifier) {
 	const status = ref<AppStatus>(previewStatus);
 	const settings = ref<AppSettings>({});
 	const settingDefinitions = ref<SettingDefinition[]>([]);
+	const bindDialogOpen = ref(false);
 	const unbindDialogOpen = ref(false);
 	const settingsDialogOpen = ref(false);
 	const aboutDialogOpen = ref(false);
@@ -356,12 +357,15 @@ export function useAppController(notify: AppNotifier) {
 		settings,
 		settingDefinitions,
 		busy,
+		loginBusy,
 		operation,
 		gameCatalog,
 		gameId,
 		zoneSelection,
 		zones,
 		accelerationStatus,
+		bindDialogOpen,
+		unbindDialogOpen,
 		settingsDialogOpen,
 		aboutDialogOpen,
 		settingsSaving,
