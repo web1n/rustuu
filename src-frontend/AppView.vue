@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import AccelerationPanel from './components/AccelerationPanel.vue';
+import GameBackground from './components/GameBackground.vue';
 import type { NotificationType } from 'naive-ui';
 import { useAppController, type AppNotifier } from './composables/useAppController';
 
@@ -33,6 +34,7 @@ const {
 		@contextmenu.prevent
 		@dragstart.prevent
 	>
+		<GameBackground />
 
 		<div class="relative z-10 flex min-h-dvh flex-col">
 			<AccelerationPanel
