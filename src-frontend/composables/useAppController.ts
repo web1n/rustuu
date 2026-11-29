@@ -39,6 +39,8 @@ const STATUS_REFRESH_DEBOUNCE_MS = 50;
 export function useAppController(notify: AppNotifier) {
 	const inTauri = isTauriRuntime();
 	const status = ref<AppStatus>(previewStatus);
+	const settings = ref<AppSettings>({});
+	const settingDefinitions = ref<SettingDefinition[]>([]);
 	const unbindDialogOpen = ref(false);
 	const busy = ref(inTauri);
 	const loginBusy = ref(false);
@@ -52,6 +54,13 @@ export function useAppController(notify: AppNotifier) {
 	): Promise<TauriCommandResult<K>> {
 		if (inTauri) return invokeTauri(name, ...args);
 		if (name === 'get_status') return status.value as TauriCommandResult<K>;
+		if (name === 'get_app_setting_definitions') {
+			return settingDefinitions.value as TauriCommandResult<K>;
+		}
+		const commandArgs = args[0] as { key?: string; value?: SettingValue } | undefined;
+		if (name === 'get_app_setting') {
+			return settings.value[String(commandArgs?.key)] as TauriCommandResult<K>;
+		}
 		throw new Error('This action is unavailable in browser preview');
 	}
 
@@ -219,6 +228,26 @@ export function useAppController(notify: AppNotifier) {
 		}
 		try {
 			status.value = await command('get_status');
+			try {
+				settingDefinitions.value = await command(
+					'get_app_setting_definitions',
+				);
+			} catch {
+				settingDefinitions.value = [];
+			}
+			const settingValues = await Promise.all(
+				settingDefinitions.value.map(async (definition) => {
+					try {
+						return [
+							definition.key,
+							await command('get_app_setting', { key: definition.key }),
+						] as const;
+					} catch {
+						return [definition.key, definition.default] as const;
+					}
+				}),
+			);
+			settings.value = Object.fromEntries(settingValues);
 			await reloadCatalog(false);
 		} catch {
 			await readStatus(false, false);
@@ -245,6 +274,8 @@ export function useAppController(notify: AppNotifier) {
 
 	return {
 		status,
+		settings,
+		settingDefinitions,
 		busy,
 		operation,
 		gameCatalog,

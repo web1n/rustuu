@@ -21,6 +21,8 @@ type CommandMap = {
 		args: { gameId: string; zoneId: string; serverId: string | null };
 		result: AppStatus;
 	};
+	get_app_setting_definitions: { args: undefined; result: SettingDefinition[] };
+	get_app_setting: { args: { key: string }; result: SettingValue };
 };
 
 type CommandArgs<K extends keyof CommandMap> = CommandMap[K]['args'] extends undefined
