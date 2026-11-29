@@ -8,6 +8,7 @@ import {
 	type TauriCommandResult,
 } from '../services/tauri';
 import { useCatalog } from './useCatalog';
+import { useAccountActions } from './useAccountActions';
 import { createStatusRefreshScheduler } from './statusRefresh';
 import type {
 	AppNotifier,
@@ -38,7 +39,9 @@ const STATUS_REFRESH_DEBOUNCE_MS = 50;
 export function useAppController(notify: AppNotifier) {
 	const inTauri = isTauriRuntime();
 	const status = ref<AppStatus>(previewStatus);
+	const unbindDialogOpen = ref(false);
 	const busy = ref(inTauri);
+	const loginBusy = ref(false);
 	const operation = ref<Operation>('idle');
 	let accelerationTimer: number | undefined;
 	let statusListener: Promise<() => void> | undefined;
@@ -97,6 +100,19 @@ export function useAppController(notify: AppNotifier) {
 			return false;
 		}
 	}
+
+	const accountActions = useAccountActions({
+		inTauri,
+		command,
+		status,
+		busy,
+		loginBusy,
+		unbindDialogOpen,
+		notify,
+		clearCatalog,
+		readStatus,
+		reloadCatalog,
+	});
 
 	async function reconnect(): Promise<void> {
 		if (busy.value || status.value.connection === 'reconnecting') return;
@@ -209,6 +225,9 @@ export function useAppController(notify: AppNotifier) {
 		} finally {
 			busy.value = false;
 		}
+		if (!gameCatalog.value && status.value.is_bound) {
+			void accountActions.refreshSessionAndCatalog();
+		}
 	}
 
 	onMounted(() => {
@@ -233,6 +252,7 @@ export function useAppController(notify: AppNotifier) {
 		zoneSelection,
 		zones,
 		accelerationStatus,
+		...accountActions,
 		reconnect,
 		startAcceleration,
 		stopAcceleration,

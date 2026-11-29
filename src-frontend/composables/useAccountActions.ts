@@ -1,0 +1,63 @@
+import type { Ref } from 'vue';
+import type { AppNotifier, AppStatus } from '../types';
+import type { TauriCommand } from '../services/tauri';
+
+type Command = TauriCommand;
+
+type AccountActionsOptions = {
+	inTauri: boolean;
+	command: Command;
+	status: Ref<AppStatus>;
+	busy: Ref<boolean>;
+	loginBusy: Ref<boolean>;
+	unbindDialogOpen: Ref<boolean>;
+	notify: AppNotifier;
+	clearCatalog: () => void;
+	readStatus: (showMessage?: boolean, reportError?: boolean) => Promise<boolean>;
+	reloadCatalog: (reportError?: boolean) => Promise<boolean>;
+};
+
+export function useAccountActions({
+	inTauri,
+	command,
+	status,
+	busy,
+	loginBusy,
+	unbindDialogOpen,
+	notify,
+	clearCatalog,
+	readStatus,
+	reloadCatalog,
+}: AccountActionsOptions) {
+	async function refreshAccountSession(): Promise<void> {
+		if (!inTauri || busy.value) return;
+		busy.value = true;
+		try {
+			status.value = await command('check_account_session');
+			if (!(await reloadCatalog(false))) {
+				notify('warning', 'Account refreshed, but the game catalog could not be loaded');
+				return;
+			}
+			notify('success', 'Account refreshed');
+		} catch (error) {
+			notify('error', String(error));
+			await readStatus(false, false);
+		} finally {
+			busy.value = false;
+		}
+	}
+
+	async function refreshSessionAndCatalog(): Promise<void> {
+		try {
+			status.value = await command('check_account_session');
+			await reloadCatalog(false);
+		} catch {
+			await readStatus(false, false);
+		}
+	}
+
+	return {
+		refreshAccountSession,
+		refreshSessionAndCatalog,
+	};
+}
