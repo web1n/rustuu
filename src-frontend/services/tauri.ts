@@ -26,6 +26,7 @@ type CommandMap = {
 	update_app_setting: { args: { key: string; value: SettingValue }; result: SettingValue };
 	consume_settings_open_request: { args: undefined; result: boolean };
 	consume_about_open_request: { args: undefined; result: boolean };
+	get_app_version: { args: undefined; result: string };
 };
 
 type CommandArgs<K extends keyof CommandMap> = CommandMap[K]['args'] extends undefined

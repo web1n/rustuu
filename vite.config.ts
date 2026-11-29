@@ -7,7 +7,17 @@ import Components from 'unplugin-vue-components/vite';
 import { ViteImageOptimizer } from 'vite-plugin-image-optimizer';
 
 export default defineConfig(({ command }) => {
+	const now = new Date();
+	const buildDate = [
+		now.getFullYear(),
+		String(now.getMonth() + 1).padStart(2, '0'),
+		String(now.getDate()).padStart(2, '0'),
+	].join('-');
+
 	return {
+		define: {
+			__BUILD_DATE__: JSON.stringify(buildDate),
+		},
 		plugins: [
 			tailwindcss(),
 			vue(),

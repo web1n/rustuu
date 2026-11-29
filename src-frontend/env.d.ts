@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 
+declare const __BUILD_DATE__: string;
 
 declare module '*.vue' {
 	import type { DefineComponent } from 'vue';

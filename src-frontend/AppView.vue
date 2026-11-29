@@ -6,6 +6,7 @@ import ProxyBar from './components/ProxyBar.vue';
 import type { NotificationType } from 'naive-ui';
 import { useAppController, type AppNotifier } from './composables/useAppController';
 const SettingsDialog = defineAsyncComponent(() => import('./components/SettingsDialog.vue'));
+const AboutDialog = defineAsyncComponent(() => import('./components/AboutDialog.vue'));
 
 const notification = useNotification();
 const notify: AppNotifier = (kind, text) => {
@@ -29,6 +30,7 @@ const {
 	zones,
 	accelerationStatus,
 	settingsDialogOpen,
+	aboutDialogOpen,
 	settingsSaving,
 	startAcceleration,
 	stopAcceleration,
@@ -60,6 +62,7 @@ const {
 			<ProxyBar @settings="settingsDialogOpen = true" />
 		</div>
 
+		<AboutDialog v-model:open="aboutDialogOpen" />
 		<SettingsDialog
 			v-model:open="settingsDialogOpen"
 			:settings="settings"
