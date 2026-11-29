@@ -14,6 +14,7 @@ type CommandMap = {
 		args: { phone: string; country: string; code: string };
 		result: AppStatus;
 	};
+	unbind: { args: undefined; result: AppStatus };
 	get_game_catalog: { args: undefined; result: CatalogResponse };
 	stop_acceleration: { args: undefined; result: AppStatus };
 	start_acceleration: {

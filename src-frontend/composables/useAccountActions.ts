@@ -47,6 +47,21 @@ export function useAccountActions({
 		}
 	}
 
+	async function exitAccount(): Promise<void> {
+		busy.value = true;
+		try {
+			status.value = await command('unbind');
+			clearCatalog();
+			unbindDialogOpen.value = false;
+			notify('success', 'Logged out');
+		} catch (error) {
+			notify('error', String(error));
+			await readStatus(false, false);
+		} finally {
+			busy.value = false;
+		}
+	}
+
 	async function requestCode(phone: string): Promise<boolean> {
 		busy.value = true;
 		try {
@@ -96,6 +111,7 @@ export function useAccountActions({
 
 	return {
 		refreshAccountSession,
+		exitAccount,
 		requestCode,
 		login,
 		refreshSessionAndCatalog,
