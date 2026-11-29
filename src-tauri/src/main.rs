@@ -57,6 +57,7 @@ fn main() {
             commands::status::check_account_session,
             commands::catalog::get_game_catalog,
             commands::status::reconnect,
+            commands::account::request_verification_code,
         ])
         .build(tauri::generate_context!())
         .unwrap_or_else(|error| {
