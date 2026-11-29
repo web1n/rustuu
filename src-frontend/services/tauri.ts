@@ -58,3 +58,13 @@ export function listenForStatusChanges(handler: () => void): Promise<UnlistenFn>
 	return listen('status-changed', handler);
 }
 
+export function listenForTunFailures(handler: (message: string) => void): Promise<UnlistenFn> {
+	return listen<string>('tun-failed', (event) => handler(event.payload));
+}
+
+export function listenForSystemProxyFailures(
+	handler: (message: string) => void,
+): Promise<UnlistenFn> {
+	return listen<string>('system-proxy-failed', (event) => handler(event.payload));
+}
+

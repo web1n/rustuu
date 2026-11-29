@@ -3,6 +3,8 @@ import {
 	invokeTauri,
 	isTauriRuntime,
 	listenForStatusChanges,
+	listenForSystemProxyFailures,
+	listenForTunFailures,
 	type TauriCommandArgs,
 	type TauriCommandName,
 	type TauriCommandResult,
@@ -48,6 +50,8 @@ export function useAppController(notify: AppNotifier) {
 	const operation = ref<Operation>('idle');
 	let accelerationTimer: number | undefined;
 	let statusListener: Promise<() => void> | undefined;
+	let tunFailureListener: Promise<() => void> | undefined;
+	let systemProxyFailureListener: Promise<() => void> | undefined;
 
 	async function command<K extends TauriCommandName>(
 		name: K,
@@ -294,6 +298,12 @@ export function useAppController(notify: AppNotifier) {
 		void initialize();
 		if (inTauri) {
 			statusListener = listenForStatusChanges(scheduleStatusRefresh);
+			tunFailureListener = listenForTunFailures((message) => {
+				notify('error', message);
+			});
+			systemProxyFailureListener = listenForSystemProxyFailures((message) => {
+				notify('error', message);
+			});
 		}
 	});
 
@@ -301,6 +311,8 @@ export function useAppController(notify: AppNotifier) {
 		clearAccelerationTimer();
 		statusRefresh.dispose();
 		if (statusListener) void statusListener.then((unlisten) => unlisten());
+		if (tunFailureListener) void tunFailureListener.then((unlisten) => unlisten());
+		if (systemProxyFailureListener) void systemProxyFailureListener.then((unlisten) => unlisten());
 	});
 
 	return {
