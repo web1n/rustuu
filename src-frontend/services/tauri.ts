@@ -24,6 +24,8 @@ type CommandMap = {
 	get_app_setting_definitions: { args: undefined; result: SettingDefinition[] };
 	get_app_setting: { args: { key: string }; result: SettingValue };
 	update_app_setting: { args: { key: string; value: SettingValue }; result: SettingValue };
+	consume_settings_open_request: { args: undefined; result: boolean };
+	consume_about_open_request: { args: undefined; result: boolean };
 };
 
 type CommandArgs<K extends keyof CommandMap> = CommandMap[K]['args'] extends undefined
@@ -68,3 +70,10 @@ export function listenForSystemProxyFailures(
 	return listen<string>('system-proxy-failed', (event) => handler(event.payload));
 }
 
+export function listenForSettingsRequests(handler: () => void): Promise<UnlistenFn> {
+	return listen('settings-requested', handler);
+}
+
+export function listenForAboutRequests(handler: () => void): Promise<UnlistenFn> {
+	return listen('about-requested', handler);
+}

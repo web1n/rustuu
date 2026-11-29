@@ -3,6 +3,8 @@ import {
 	invokeTauri,
 	isTauriRuntime,
 	listenForStatusChanges,
+	listenForSettingsRequests,
+	listenForAboutRequests,
 	listenForSystemProxyFailures,
 	listenForTunFailures,
 	type TauriCommandArgs,
@@ -44,12 +46,16 @@ export function useAppController(notify: AppNotifier) {
 	const settings = ref<AppSettings>({});
 	const settingDefinitions = ref<SettingDefinition[]>([]);
 	const unbindDialogOpen = ref(false);
+	const settingsDialogOpen = ref(false);
+	const aboutDialogOpen = ref(false);
 	const settingsSaving = ref(false);
 	const busy = ref(inTauri);
 	const loginBusy = ref(false);
 	const operation = ref<Operation>('idle');
 	let accelerationTimer: number | undefined;
 	let statusListener: Promise<() => void> | undefined;
+	let aboutRequestListener: Promise<() => void> | undefined;
+	let settingsRequestListener: Promise<() => void> | undefined;
 	let tunFailureListener: Promise<() => void> | undefined;
 	let systemProxyFailureListener: Promise<() => void> | undefined;
 
@@ -71,6 +77,9 @@ export function useAppController(notify: AppNotifier) {
 			const value = commandArgs?.value as SettingValue;
 			settings.value = { ...settings.value, [key]: value };
 			return value as TauriCommandResult<K>;
+		}
+		if (name === 'consume_settings_open_request' || name === 'consume_about_open_request') {
+			return false as TauriCommandResult<K>;
 		}
 		throw new Error('This action is unavailable in browser preview');
 	}
@@ -294,10 +303,35 @@ export function useAppController(notify: AppNotifier) {
 		}
 	}
 
+	async function openRequestedAbout(): Promise<void> {
+		try {
+			if (await command('consume_about_open_request')) {
+				aboutDialogOpen.value = true;
+			}
+		} catch {
+			// The avatar menu remains available if native menu integration is unavailable.
+		}
+	}
+
 	onMounted(() => {
 		void initialize();
 		if (inTauri) {
+			aboutRequestListener = listenForAboutRequests(openRequestedAbout);
+			void aboutRequestListener.then(openRequestedAbout);
 			statusListener = listenForStatusChanges(scheduleStatusRefresh);
+			settingsRequestListener = listenForSettingsRequests(() => {
+				settingsDialogOpen.value = true;
+				void command('consume_settings_open_request');
+			});
+			void settingsRequestListener.then(async () => {
+				try {
+					if (await command('consume_settings_open_request')) {
+						settingsDialogOpen.value = true;
+					}
+				} catch {
+					// The main window can still be used if the tray integration is unavailable.
+				}
+			});
 			tunFailureListener = listenForTunFailures((message) => {
 				notify('error', message);
 			});
@@ -311,6 +345,8 @@ export function useAppController(notify: AppNotifier) {
 		clearAccelerationTimer();
 		statusRefresh.dispose();
 		if (statusListener) void statusListener.then((unlisten) => unlisten());
+		if (aboutRequestListener) void aboutRequestListener.then((unlisten) => unlisten());
+		if (settingsRequestListener) void settingsRequestListener.then((unlisten) => unlisten());
 		if (tunFailureListener) void tunFailureListener.then((unlisten) => unlisten());
 		if (systemProxyFailureListener) void systemProxyFailureListener.then((unlisten) => unlisten());
 	});
@@ -326,6 +362,8 @@ export function useAppController(notify: AppNotifier) {
 		zoneSelection,
 		zones,
 		accelerationStatus,
+		settingsDialogOpen,
+		aboutDialogOpen,
 		settingsSaving,
 		...accountActions,
 		saveSetting,
