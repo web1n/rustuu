@@ -94,6 +94,22 @@ export function useAppController(notify: AppNotifier) {
 		}
 	}
 
+	async function reconnect(): Promise<void> {
+		if (busy.value || status.value.connection === 'reconnecting') return;
+		busy.value = true;
+		try {
+			status.value = await command('reconnect');
+			notify('success', 'Connection restored');
+		} catch (error) {
+			clearAccelerationTimer();
+			operation.value = 'idle';
+			notify('error', String(error));
+			await readStatus(false, false);
+		} finally {
+			busy.value = false;
+		}
+	}
+
 	async function stopAcceleration(): Promise<void> {
 		if (busy.value || status.value.acceleration.phase !== 'active') return;
 		busy.value = true;
@@ -171,6 +187,7 @@ export function useAppController(notify: AppNotifier) {
 		zoneSelection,
 		zones,
 		accelerationStatus,
+		reconnect,
 		startAcceleration,
 		stopAcceleration,
 	};
