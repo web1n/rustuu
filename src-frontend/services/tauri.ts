@@ -6,6 +6,10 @@ type CommandMap = {
 	get_status: { args: undefined; result: AppStatus };
 	check_account_session: { args: undefined; result: AppStatus };
 	reconnect: { args: undefined; result: AppStatus };
+	request_verification_code: {
+		args: { phone: string; country: string };
+		result: void;
+	};
 	get_game_catalog: { args: undefined; result: CatalogResponse };
 	stop_acceleration: { args: undefined; result: AppStatus };
 	start_acceleration: {

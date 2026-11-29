@@ -47,6 +47,21 @@ export function useAccountActions({
 		}
 	}
 
+	async function requestCode(phone: string): Promise<boolean> {
+		busy.value = true;
+		try {
+			await command('request_verification_code', { phone, country: '86' });
+			notify('success', 'Verification code sent');
+			return true;
+		} catch (error) {
+			notify('error', String(error));
+			await readStatus(false, false);
+			return false;
+		} finally {
+			busy.value = false;
+		}
+	}
+
 	async function refreshSessionAndCatalog(): Promise<void> {
 		try {
 			status.value = await command('check_account_session');
@@ -58,6 +73,7 @@ export function useAccountActions({
 
 	return {
 		refreshAccountSession,
+		requestCode,
 		refreshSessionAndCatalog,
 	};
 }
