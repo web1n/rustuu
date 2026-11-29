@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import { defineAsyncComponent } from 'vue';
 import AccelerationPanel from './components/AccelerationPanel.vue';
 import GameBackground from './components/GameBackground.vue';
+import ProxyBar from './components/ProxyBar.vue';
 import type { NotificationType } from 'naive-ui';
 import { useAppController, type AppNotifier } from './composables/useAppController';
+const SettingsDialog = defineAsyncComponent(() => import('./components/SettingsDialog.vue'));
 
 const notification = useNotification();
 const notify: AppNotifier = (kind, text) => {
@@ -16,6 +19,8 @@ const notify: AppNotifier = (kind, text) => {
 
 const {
 	status,
+	settings,
+	settingDefinitions,
 	busy,
 	operation,
 	gameCatalog,
@@ -23,8 +28,11 @@ const {
 	zoneSelection,
 	zones,
 	accelerationStatus,
+	settingsDialogOpen,
+	settingsSaving,
 	startAcceleration,
 	stopAcceleration,
+	saveSetting,
 } = useAppController(notify);
 </script>
 
@@ -49,7 +57,15 @@ const {
 				@start="startAcceleration"
 				@stop="stopAcceleration"
 			/>
+			<ProxyBar @settings="settingsDialogOpen = true" />
 		</div>
 
+		<SettingsDialog
+			v-model:open="settingsDialogOpen"
+			:settings="settings"
+			:definitions="settingDefinitions"
+			:saving="settingsSaving"
+			:save="saveSetting"
+		/>
 	</div>
 </template>
