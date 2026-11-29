@@ -23,6 +23,7 @@ type CommandMap = {
 	};
 	get_app_setting_definitions: { args: undefined; result: SettingDefinition[] };
 	get_app_setting: { args: { key: string }; result: SettingValue };
+	update_app_setting: { args: { key: string; value: SettingValue }; result: SettingValue };
 };
 
 type CommandArgs<K extends keyof CommandMap> = CommandMap[K]['args'] extends undefined

@@ -42,6 +42,7 @@ export function useAppController(notify: AppNotifier) {
 	const settings = ref<AppSettings>({});
 	const settingDefinitions = ref<SettingDefinition[]>([]);
 	const unbindDialogOpen = ref(false);
+	const settingsSaving = ref(false);
 	const busy = ref(inTauri);
 	const loginBusy = ref(false);
 	const operation = ref<Operation>('idle');
@@ -60,6 +61,12 @@ export function useAppController(notify: AppNotifier) {
 		const commandArgs = args[0] as { key?: string; value?: SettingValue } | undefined;
 		if (name === 'get_app_setting') {
 			return settings.value[String(commandArgs?.key)] as TauriCommandResult<K>;
+		}
+		if (name === 'update_app_setting') {
+			const key = String(commandArgs?.key);
+			const value = commandArgs?.value as SettingValue;
+			settings.value = { ...settings.value, [key]: value };
+			return value as TauriCommandResult<K>;
 		}
 		throw new Error('This action is unavailable in browser preview');
 	}
@@ -122,6 +129,30 @@ export function useAppController(notify: AppNotifier) {
 		readStatus,
 		reloadCatalog,
 	});
+
+	async function saveSetting(key: string, value: SettingValue): Promise<boolean> {
+		if (settingsSaving.value) return false;
+		settingsSaving.value = true;
+		try {
+			const savedValue = await command('update_app_setting', {
+				key,
+				value,
+			});
+			settings.value = { ...settings.value, [key]: savedValue };
+			return true;
+		} catch (error) {
+			notify('error', String(error));
+			try {
+				const currentValue = await command('get_app_setting', { key });
+				settings.value = { ...settings.value, [key]: currentValue };
+			} catch {
+				// Keep the displayed value if the individual setting cannot be reloaded.
+			}
+			return false;
+		} finally {
+			settingsSaving.value = false;
+		}
+	}
 
 	async function reconnect(): Promise<void> {
 		if (busy.value || status.value.connection === 'reconnecting') return;
@@ -283,7 +314,9 @@ export function useAppController(notify: AppNotifier) {
 		zoneSelection,
 		zones,
 		accelerationStatus,
+		settingsSaving,
 		...accountActions,
+		saveSetting,
 		reconnect,
 		startAcceleration,
 		stopAcceleration,
