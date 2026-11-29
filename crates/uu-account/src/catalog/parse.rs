@@ -24,7 +24,6 @@ impl GameCatalog {
         let mut games = Vec::new();
         let mut seen_game_ids = HashSet::new();
         collect_games(games_value, zones, servers, &mut seen_game_ids, &mut games);
-        games.sort_by(|left, right| left.name.cmp(&right.name));
         Ok(Self { games })
     }
 
