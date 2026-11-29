@@ -54,6 +54,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::status::get_status,
+            commands::status::check_account_session,
         ])
         .build(tauri::generate_context!())
         .unwrap_or_else(|error| {
