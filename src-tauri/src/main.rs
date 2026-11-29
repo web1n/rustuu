@@ -55,6 +55,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             commands::status::get_status,
             commands::status::check_account_session,
+            commands::catalog::get_game_catalog,
             commands::status::reconnect,
         ])
         .build(tauri::generate_context!())
