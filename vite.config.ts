@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import AutoImport from 'unplugin-auto-import/vite';
 import { NaiveUiResolver } from 'unplugin-vue-components/resolvers';
 import Components from 'unplugin-vue-components/vite';
+import { ViteImageOptimizer } from 'vite-plugin-image-optimizer';
 
 export default defineConfig(({ command }) => {
 	return {
@@ -18,6 +19,23 @@ export default defineConfig(({ command }) => {
 				resolvers: [NaiveUiResolver()],
 				dts: 'src-frontend/components.d.ts',
 			}),
+			...(command === 'build'
+				? [
+						ViteImageOptimizer({
+							cache: true,
+							cacheLocation: 'node_modules/.vite/image-optimizer',
+							png: {
+								compressionLevel: 9,
+								effort: 10,
+								palette: true,
+								quality: 82,
+							},
+							jpeg: { quality: 82 },
+							webp: { lossless: false, quality: 82 },
+							avif: { lossless: false, quality: 65 },
+						}),
+					]
+				: []),
 		],
 		base: './',
 		clearScreen: false,
