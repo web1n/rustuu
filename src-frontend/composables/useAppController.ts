@@ -94,6 +94,23 @@ export function useAppController(notify: AppNotifier) {
 		}
 	}
 
+	async function stopAcceleration(): Promise<void> {
+		if (busy.value || status.value.acceleration.phase !== 'active') return;
+		busy.value = true;
+		operation.value = 'stopping';
+		clearAccelerationTimer();
+		try {
+			status.value = await command('stop_acceleration');
+			settleAccelerationOperation('stopping');
+		} catch (error) {
+			notify('error', String(error));
+			await readStatus(false, false);
+			operation.value = 'idle';
+		} finally {
+			busy.value = false;
+		}
+	}
+
 	async function startAcceleration(): Promise<void> {
 		if (busy.value || operation.value !== 'idle' || !gameId.value || !zoneSelection.value.zoneId) {
 			return;
@@ -155,5 +172,6 @@ export function useAppController(notify: AppNotifier) {
 		zones,
 		accelerationStatus,
 		startAcceleration,
+		stopAcceleration,
 	};
 }

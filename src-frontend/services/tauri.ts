@@ -7,6 +7,7 @@ type CommandMap = {
 	check_account_session: { args: undefined; result: AppStatus };
 	reconnect: { args: undefined; result: AppStatus };
 	get_game_catalog: { args: undefined; result: CatalogResponse };
+	stop_acceleration: { args: undefined; result: AppStatus };
 	start_acceleration: {
 		args: { gameId: string; zoneId: string; serverId: string | null };
 		result: AppStatus;
