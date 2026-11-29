@@ -64,3 +64,21 @@ fn main() {
         _ => {}
     });
 }
+
+#[cfg(test)]
+mod tests {
+    use super::parse_args;
+
+    fn args(values: &[&str]) -> Vec<String> {
+        values.iter().map(|value| (*value).to_string()).collect()
+    }
+
+    #[test]
+    fn parses_debug_flag() {
+        let parsed = parse_args(args(&["--debug"])).unwrap();
+        assert!(parsed.debug);
+        for removed_setting_arg in ["--no-auto-proxy", "--no-auto-tun", "--device-type"] {
+            assert!(parse_args(args(&[removed_setting_arg])).is_err());
+        }
+    }
+}
