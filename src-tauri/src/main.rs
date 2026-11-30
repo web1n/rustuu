@@ -59,6 +59,7 @@ fn main() {
             commands::status::reconnect,
             commands::settings::get_app_setting_definitions,
             commands::settings::get_app_setting,
+            commands::settings::update_app_setting,
             commands::acceleration::start_acceleration,
             commands::acceleration::stop_acceleration,
             commands::account::request_verification_code,

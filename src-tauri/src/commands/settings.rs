@@ -15,3 +15,15 @@ pub(crate) fn get_app_setting(
 ) -> Result<SettingData, String> {
     state.setting(&key).map_err(|error| error.to_string())
 }
+
+#[tauri::command]
+pub(crate) async fn update_app_setting(
+    state: tauri::State<'_, Arc<AppCore>>,
+    key: String,
+    value: SettingData,
+) -> Result<SettingData, String> {
+    state
+        .update_setting(&key, value)
+        .await
+        .map_err(|error| error.to_string())
+}
