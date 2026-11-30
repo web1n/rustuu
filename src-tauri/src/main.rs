@@ -57,6 +57,8 @@ fn main() {
             commands::status::check_account_session,
             commands::catalog::get_game_catalog,
             commands::status::reconnect,
+            commands::settings::get_app_setting_definitions,
+            commands::settings::get_app_setting,
             commands::acceleration::start_acceleration,
             commands::acceleration::stop_acceleration,
             commands::account::request_verification_code,
