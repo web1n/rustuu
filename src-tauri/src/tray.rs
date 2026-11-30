@@ -1,7 +1,19 @@
 use std::sync::atomic::{AtomicBool, Ordering};
+use tauri::menu::{MenuBuilder, MenuItemBuilder};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Emitter, Manager, Runtime, WebviewWindowBuilder, WindowEvent};
 
+use crate::commands::settings::SettingsOpenRequest;
+
 static MAIN_WINDOW_CREATING: AtomicBool = AtomicBool::new(false);
+
+fn request_settings_open<R: Runtime>(app: &tauri::AppHandle<R>) {
+    if let Some(request) = app.try_state::<SettingsOpenRequest>() {
+        request.request();
+    }
+    let _ = app.emit("settings-requested", ());
+    show_main_window(app);
+}
 
 pub(crate) fn show_main_window<R: Runtime>(app: &tauri::AppHandle<R>) {
     if let Some(window) = app.get_webview_window("main") {
@@ -65,4 +77,48 @@ pub(crate) fn handle_window_event<R: Runtime>(window: &tauri::Window<R>, event: 
             }
         }
     }
+}
+
+pub(crate) fn setup<R: Runtime>(app: &mut tauri::App<R>) -> tauri::Result<()> {
+    app.manage(SettingsOpenRequest::default());
+    let show_item = MenuItemBuilder::with_id("show", "Show Window").build(app)?;
+    let settings_item = MenuItemBuilder::with_id("settings", "Settings").build(app)?;
+    let quit_item = MenuItemBuilder::with_id("quit", "Quit").build(app)?;
+    let menu = MenuBuilder::new(app)
+        .items(&[&show_item, &settings_item, &quit_item])
+        .build()?;
+    let tray = TrayIconBuilder::with_id("main")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .tooltip("rustuu")
+        .on_menu_event(|app, event| match event.id.as_ref() {
+            "show" => show_main_window(app),
+            "settings" => request_settings_open(app),
+            "quit" => app.exit(0),
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                show_main_window(tray.app_handle());
+            }
+        });
+    #[cfg(target_os = "macos")]
+    let tray = tray
+        .icon(tauri::include_image!("icons/tray-macos.png"))
+        .icon_as_template(true);
+    #[cfg(target_os = "linux")]
+    let tray = tray.icon(tauri::include_image!("icons/tray-linux.png"));
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    let tray = match app.default_window_icon().cloned() {
+        Some(icon) => tray.icon(icon).icon_as_template(true),
+        None => tray,
+    };
+
+    tray.build(app)?;
+    Ok(())
 }

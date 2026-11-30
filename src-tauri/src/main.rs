@@ -52,6 +52,7 @@ fn main() {
             let state =
                 AppCore::load_with_engine(default_config_path(), engine_executable, args.debug);
             app.manage(state.clone());
+            tray::setup(app)?;
             // AppCore::start schedules Tokio tasks; Tauri setup itself has no Tokio context.
             tauri::async_runtime::spawn(async move { state.start() });
 
@@ -66,6 +67,7 @@ fn main() {
             commands::settings::get_app_setting_definitions,
             commands::settings::get_app_setting,
             commands::settings::update_app_setting,
+            commands::settings::consume_settings_open_request,
             commands::acceleration::start_acceleration,
             commands::acceleration::stop_acceleration,
             commands::account::request_verification_code,
