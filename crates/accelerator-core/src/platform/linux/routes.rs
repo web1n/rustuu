@@ -279,3 +279,7 @@ fn tun_routes(interface_index: u32) -> [ManagedRoute; 2] {
         },
     ]
 }
+
+#[cfg(test)]
+#[path = "routes_tests.rs"]
+mod tests;
