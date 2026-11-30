@@ -4,7 +4,9 @@
   "version": "0.1.0",
   "identifier": "com.example.rustuu",
   "build": {
+    "beforeDevCommand": "./scripts/build-engine.sh dev && yarn dev",
     "devUrl": "http://127.0.0.1:1420",
+    "beforeBuildCommand": "yarn build && ./scripts/build-engine.sh bundle",
     "frontendDist": "../dist",
     "removeUnusedCommands": true
   },
@@ -25,6 +27,9 @@
   "bundle": {
     "active": true,
     "targets": ["deb", "dmg"],
+    "resources": {
+      "resources/rustuu-engine": "rustuu-engine"
+    },
     "icon": [
       "icons/icon.icns",
       "icons/128x128@2x.png",
