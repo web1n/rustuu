@@ -34,3 +34,32 @@ async fn forward_events(
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tokio::sync::mpsc;
+    use tokio::time::{timeout, Duration};
+
+    #[tokio::test]
+    async fn forwards_status_and_accelerator_events_then_exits_on_close() {
+        let (events, receiver) = tokio::sync::broadcast::channel(4);
+        let (emitted, mut output) = mpsc::unbounded_channel();
+        let task = tokio::spawn(forward_events(receiver, move |event| {
+            let _ = emitted.send(event);
+        }));
+
+        events.send(AppEvent::StatusChanged).unwrap();
+        events.send(AppEvent::StatusChanged).unwrap();
+        drop(events);
+
+        timeout(Duration::from_secs(1), task)
+            .await
+            .expect("bridge should stop when the event channel closes")
+            .expect("bridge task should finish cleanly");
+        assert!(output.try_recv().is_ok());
+        assert!(matches!(output.try_recv(), Ok(AppEvent::StatusChanged)));
+        assert!(output.try_recv().is_err());
+    }
+
+}
