@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+mod events;
 mod tray;
 
 use clap::Parser;
@@ -53,6 +54,7 @@ fn main() {
                 AppCore::load_with_engine(default_config_path(), engine_executable, args.debug);
             app.manage(state.clone());
             tray::setup(app)?;
+            events::start(state.clone(), app.handle().clone());
             // AppCore::start schedules Tokio tasks; Tauri setup itself has no Tokio context.
             tauri::async_runtime::spawn(async move { state.start() });
 
