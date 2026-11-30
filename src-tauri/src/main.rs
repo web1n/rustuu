@@ -43,6 +43,7 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             tray::show_main_window(app);
         }))
+        .on_window_event(tray::handle_window_event)
         .setup(move |app| {
             let engine_executable = app
                 .path()
@@ -77,6 +78,11 @@ fn main() {
             std::process::exit(1);
         });
     app.run(|app, event| match event {
+        #[cfg(target_os = "macos")]
+        tauri::RunEvent::Reopen {
+            has_visible_windows: false,
+            ..
+        } => tray::show_main_window(app),
         _ => {}
     });
 }

@@ -51,3 +51,18 @@ pub(crate) fn show_main_window<R: Runtime>(app: &tauri::AppHandle<R>) {
         }
     });
 }
+
+pub(crate) fn handle_window_event<R: Runtime>(window: &tauri::Window<R>, event: &WindowEvent) {
+    if window.label() == "main" {
+        if let WindowEvent::CloseRequested { api, .. } = event {
+            api.prevent_close();
+            let _ = window.hide();
+            #[cfg(target_os = "macos")]
+            {
+                let app = window.app_handle();
+                let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+                let _ = app.set_dock_visibility(false);
+            }
+        }
+    }
+}
