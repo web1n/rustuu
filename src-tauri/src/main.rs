@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+mod tray;
 
 use clap::Parser;
 use rustuu_app_core::{default_config_path, AppCore};
@@ -39,6 +40,9 @@ fn main() {
         .try_init();
     let app = tauri::Builder::default()
         .runtime(tauri_runtime_wry::Wry::default())
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            tray::show_main_window(app);
+        }))
         .setup(move |app| {
             let engine_executable = app
                 .path()
