@@ -81,4 +81,28 @@ mod tests {
         assert!(output.try_recv().is_err());
     }
 
+    #[tokio::test]
+    async fn forwards_tun_failures_with_the_diagnostic_message() {
+        let (events, receiver) = tokio::sync::broadcast::channel(4);
+        let (emitted, mut output) = mpsc::unbounded_channel();
+        let task = tokio::spawn(forward_events(receiver, move |event| {
+            let _ = emitted.send(event);
+        }));
+
+        events
+            .send(AppEvent::TunFailed("route cleanup failed".into()))
+            .unwrap();
+        drop(events);
+
+        timeout(Duration::from_secs(1), task)
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(matches!(
+            output.try_recv(),
+            Ok(AppEvent::TunFailed(message))
+                if message == "route cleanup failed"
+        ));
+        assert!(output.try_recv().is_err());
+    }
 }
