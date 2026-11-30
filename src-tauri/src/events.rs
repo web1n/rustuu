@@ -62,4 +62,23 @@ mod tests {
         assert!(output.try_recv().is_err());
     }
 
+    #[tokio::test]
+    async fn lagged_event_receiver_continues_with_the_latest_event() {
+        let (events, receiver) = tokio::sync::broadcast::channel(1);
+        let (emitted, mut output) = mpsc::unbounded_channel();
+        events.send(AppEvent::StatusChanged).unwrap();
+        events.send(AppEvent::StatusChanged).unwrap();
+        let task = tokio::spawn(forward_events(receiver, move |event| {
+            let _ = emitted.send(event);
+        }));
+        drop(events);
+
+        timeout(Duration::from_secs(1), task)
+            .await
+            .expect("lagged bridge should continue and then observe channel close")
+            .expect("bridge task should finish cleanly");
+        assert!(output.try_recv().is_ok());
+        assert!(output.try_recv().is_err());
+    }
+
 }
