@@ -64,6 +64,7 @@ fn main() {
             commands::catalog::get_game_catalog,
             commands::status::reconnect,
             commands::about::get_app_version,
+            commands::about::consume_about_open_request,
             commands::settings::get_app_setting_definitions,
             commands::settings::get_app_setting,
             commands::settings::update_app_setting,

@@ -1,8 +1,11 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::menu::{MenuBuilder, MenuItemBuilder};
+#[cfg(target_os = "macos")]
+use tauri::menu::{PredefinedMenuItem, SubmenuBuilder};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Emitter, Manager, Runtime, WebviewWindowBuilder, WindowEvent};
 
+use crate::commands::about::AboutOpenRequest;
 use crate::commands::settings::SettingsOpenRequest;
 
 static MAIN_WINDOW_CREATING: AtomicBool = AtomicBool::new(false);
@@ -81,6 +84,31 @@ pub(crate) fn handle_window_event<R: Runtime>(window: &tauri::Window<R>, event: 
 
 pub(crate) fn setup<R: Runtime>(app: &mut tauri::App<R>) -> tauri::Result<()> {
     app.manage(SettingsOpenRequest::default());
+    app.manage(AboutOpenRequest::default());
+
+    #[cfg(target_os = "macos")]
+    {
+        let about_item = MenuItemBuilder::with_id("app-about", "About rustuu").build(app)?;
+        let settings_item = MenuItemBuilder::with_id("app-settings", "Settings…").build(app)?;
+        let separator = PredefinedMenuItem::separator(app)?;
+        let quit_item = MenuItemBuilder::with_id("app-quit", "Quit rustuu").build(app)?;
+        let application_menu = SubmenuBuilder::new(app, "rustuu")
+            .items(&[&about_item, &settings_item, &separator, &quit_item])
+            .build()?;
+        let menu = MenuBuilder::new(app).item(&application_menu).build()?;
+        app.set_menu(menu)?;
+        app.on_menu_event(|app, event| match event.id.as_ref() {
+            "app-about" => {
+                app.state::<AboutOpenRequest>().request();
+                let _ = app.emit("about-requested", ());
+                show_main_window(app);
+            }
+            "app-settings" => request_settings_open(app),
+            "app-quit" => app.exit(0),
+            _ => {}
+        });
+    }
+
     let show_item = MenuItemBuilder::with_id("show", "Show Window").build(app)?;
     let settings_item = MenuItemBuilder::with_id("settings", "Settings").build(app)?;
     let quit_item = MenuItemBuilder::with_id("quit", "Quit").build(app)?;
