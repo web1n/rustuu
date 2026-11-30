@@ -1,0 +1,127 @@
+name: Build installers
+
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Publish Release after build
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.name }}
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') && !github.event.deleted)
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x64 DEB
+            platform: linux-amd64
+            runner: ubuntu-22.04
+            bundle: deb
+            bundle-extension: deb
+          - name: Linux arm64 DEB
+            platform: linux-arm64
+            runner: ubuntu-22.04-arm
+            bundle: deb
+            bundle-extension: deb
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev librsvg2-dev
+
+      - name: Install protoc
+        uses: arduino/setup-protoc@v3
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install frontend dependencies
+        run: |
+          corepack enable
+          yarn install --immutable
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Check workspace
+        run: cargo check --workspace
+
+      - name: Test workspace
+        run: cargo test --workspace
+
+      - name: Run Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Build
+        uses: tauri-apps/tauri-action@v1
+        with:
+          tauriScript: yarn tauri
+          args: --bundles ${{ matrix.bundle }} --ci
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: rustuu-${{ matrix.platform }}
+          path: |
+            target/release/bundle/${{ matrix.bundle }}/rustuu_*.${{ matrix.bundle-extension }}
+          if-no-files-found: error
+
+  release:
+    name: Publish Release
+    if: |
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) ||
+      (github.event_name == 'workflow_dispatch' && inputs.release)
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: rustuu-*
+          path: release
+          merge-multiple: true
+
+      - name: Determine release tag
+        id: release
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            tag="$GITHUB_REF_NAME"
+          else
+            tag="$(date -u '+%Y.%m.%d-%H%M')-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          fi
+          printf 'tag=%s\n' "$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Publish Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.release.outputs.tag }}
+          name: rustuu ${{ steps.release.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          files: release/**/*
+          fail_on_unmatched_files: true
