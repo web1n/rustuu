@@ -56,6 +56,18 @@ fn main() {
             // AppCore::start schedules Tokio tasks; Tauri setup itself has no Tokio context.
             tauri::async_runtime::spawn(async move { state.start() });
 
+            let state = app.state::<std::sync::Arc<AppCore>>().inner().clone();
+            let app_handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                match tokio::signal::ctrl_c().await {
+                    Ok(()) => {
+                        tracing::info!("Received Ctrl+C, shutting down RustUU");
+                        state.shutdown().await;
+                        app_handle.exit(130);
+                    }
+                    Err(error) => tracing::error!(%error, "Failed to listen for Ctrl+C"),
+                }
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -86,6 +98,13 @@ fn main() {
             has_visible_windows: false,
             ..
         } => tray::show_main_window(app),
+        tauri::RunEvent::ExitRequested { api, code, .. } => {
+            if code.is_none() {
+                api.prevent_exit();
+            } else if let Some(state) = app.try_state::<std::sync::Arc<AppCore>>() {
+                tauri::async_runtime::block_on(state.shutdown());
+            }
+        }
         _ => {}
     });
 }
