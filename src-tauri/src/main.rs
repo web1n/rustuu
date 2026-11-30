@@ -57,6 +57,7 @@ fn main() {
             commands::status::check_account_session,
             commands::catalog::get_game_catalog,
             commands::status::reconnect,
+            commands::about::get_app_version,
             commands::settings::get_app_setting_definitions,
             commands::settings::get_app_setting,
             commands::settings::update_app_setting,

@@ -1,3 +1,4 @@
+pub(crate) mod about;
 pub(crate) mod acceleration;
 pub(crate) mod account;
 pub(crate) mod catalog;
