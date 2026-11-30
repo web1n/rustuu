@@ -27,6 +27,12 @@
   "bundle": {
     "active": true,
     "targets": ["deb", "dmg"],
+    "linux": {
+      "deb": {
+        "depends": ["libcap2-bin"],
+        "postInstallScript": "scripts/postinst.sh"
+      }
+    },
     "resources": {
       "resources/rustuu-engine": "rustuu-engine"
     },
