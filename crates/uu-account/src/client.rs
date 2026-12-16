@@ -20,6 +20,7 @@ impl AccountClient {
     pub(crate) async fn http_client_for_url(&self, url: &str) -> Result<Client, AccountError> {
         let builder = Client::builder()
             .timeout(std::time::Duration::from_secs(8))
+            .dns_resolver(uu_net::doh_resolver())
             .no_proxy();
         uu_net::reqwest_client_for_url(builder, url)
             .await
