@@ -8,7 +8,7 @@
 // biome-ignore lint: disable
 export {}
 declare global {
-  const useMessage: typeof import('naive-ui').useMessage
-  const useNotification: typeof import('naive-ui').useNotification
-  const useOsTheme: typeof import('naive-ui').useOsTheme
+	const useMessage: typeof import('naive-ui').useMessage;
+	const useNotification: typeof import('naive-ui').useNotification;
+	const useOsTheme: typeof import('naive-ui').useOsTheme;
 }

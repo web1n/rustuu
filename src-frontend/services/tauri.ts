@@ -1,8 +1,9 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import type { AppStatus, CatalogResponse, SettingDefinition, SettingValue } from '../types';
+import type { AppStatus, CatalogResponse, LogRecord, SettingDefinition, SettingValue } from '../types';
 
 type CommandMap = {
+	get_recent_logs: { args: { limit?: number }; result: LogRecord[] };
 	get_status: { args: undefined; result: AppStatus };
 	check_account_session: { args: undefined; result: AppStatus };
 	reconnect: { args: undefined; result: AppStatus };
@@ -59,6 +60,10 @@ export function invokeTauri<K extends keyof CommandMap>(
 
 export function listenForStatusChanges(handler: () => void): Promise<UnlistenFn> {
 	return listen('status-changed', handler);
+}
+
+export function listenForLogBatches(handler: (records: LogRecord[]) => void): Promise<UnlistenFn> {
+	return listen<LogRecord[]>('logs-appended', (event) => handler(event.payload));
 }
 
 export function listenForTunFailures(handler: (message: string) => void): Promise<UnlistenFn> {

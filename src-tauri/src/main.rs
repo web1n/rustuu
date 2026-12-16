@@ -50,6 +50,7 @@ fn main() {
         }))
         .on_window_event(tray::handle_window_event)
         .setup(move |app| {
+            let logs = logs.clone();
             #[cfg(debug_assertions)]
             let engine_executable = std::env::current_exe().ok().map(|executable| {
                 executable.with_file_name(format!("rustuu-engine{}", std::env::consts::EXE_SUFFIX))
@@ -65,8 +66,10 @@ fn main() {
             let state =
                 AppCore::load_with_engine(default_config_path(), engine_executable, args.debug);
             app.manage(state.clone());
+            app.manage(logs.clone());
             tray::setup(app)?;
             events::start(state.clone(), app.handle().clone());
+            events::start_log_events(logs, app.handle().clone());
             // AppCore::start schedules Tokio tasks; Tauri setup itself has no Tokio context.
             tauri::async_runtime::spawn(async move { state.start() });
 
@@ -89,6 +92,7 @@ fn main() {
             commands::status::check_account_session,
             commands::catalog::get_game_catalog,
             commands::status::reconnect,
+            commands::logs::get_recent_logs,
             commands::about::get_app_version,
             commands::about::consume_about_open_request,
             commands::settings::get_app_setting_definitions,

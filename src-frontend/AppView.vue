@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { defineAsyncComponent } from 'vue';
+import { defineAsyncComponent, ref } from 'vue';
 import AccelerationPanel from './components/AccelerationPanel.vue';
 import GameBackground from './components/GameBackground.vue';
 import HeaderBar from './components/HeaderBar.vue';
@@ -11,8 +11,11 @@ const LoginDialog = defineAsyncComponent(() => import('./components/LoginDialog.
 const LogoutDialog = defineAsyncComponent(() => import('./components/LogoutDialog.vue'));
 const SettingsDialog = defineAsyncComponent(() => import('./components/SettingsDialog.vue'));
 const AboutDialog = defineAsyncComponent(() => import('./components/AboutDialog.vue'));
+const LogPanel = defineAsyncComponent(() => import('./components/LogPanel.vue'));
+const logsOpen = ref(false);
 
 const notification = useNotification();
+
 const notify: AppNotifier = (kind, text) => {
 	notification[kind as NotificationType]({
 		content: text,
@@ -81,7 +84,7 @@ const {
 				@start="startAcceleration"
 				@stop="stopAcceleration"
 			/>
-			<ProxyBar @settings="settingsDialogOpen = true" />
+			<ProxyBar @settings="settingsDialogOpen = true" @logs="logsOpen = true" />
 		</div>
 
 		<LoginDialog
@@ -93,6 +96,7 @@ const {
 		/>
 		<LogoutDialog v-model:open="unbindDialogOpen" :busy="busy" @confirm="exitAccount" />
 		<AboutDialog v-model:open="aboutDialogOpen" />
+		<LogPanel :show="logsOpen" @update:show="logsOpen = $event" />
 		<SettingsDialog
 			v-model:open="settingsDialogOpen"
 			:settings="settings"

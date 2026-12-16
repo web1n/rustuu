@@ -74,14 +74,22 @@ export type AppStatus = {
 export type AppNoticeKind = 'success' | 'error' | 'info' | 'warning';
 export type AppNotifier = (kind: AppNoticeKind, text: string) => void;
 
+export type LogRecord = {
+	id: string;
+	timestamp_ms: number;
+	level: 'trace' | 'debug' | 'info' | 'warn' | 'error';
+	source: 'desktop' | 'engine';
+	target: string;
+	message: string;
+	fields?: Record<string, string>;
+};
+
 export type SettingValue = boolean | number | string;
 
 export type AppSettings = Record<string, SettingValue>;
 
 export type SettingType =
-	| { kind: 'boolean' }
-	| { kind: 'text' }
-	| { kind: 'number'; min: number; max: number };
+	{ kind: 'boolean' } | { kind: 'text' } | { kind: 'number'; min: number; max: number };
 
 export type SettingDefinition = {
 	key: string;

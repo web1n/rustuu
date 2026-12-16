@@ -274,9 +274,7 @@ export function useAppController(notify: AppNotifier) {
 		try {
 			status.value = await command('get_status');
 			try {
-				settingDefinitions.value = await command(
-					'get_app_setting_definitions',
-				);
+				settingDefinitions.value = await command('get_app_setting_definitions');
 			} catch {
 				settingDefinitions.value = [];
 			}
