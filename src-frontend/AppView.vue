@@ -16,7 +16,7 @@ const logsOpen = ref(false);
 
 const notification = useNotification();
 
-const notify: AppNotifier = (kind, text) => {
+const showToast: AppNotifier = (kind, text) => {
 	notification[kind as NotificationType]({
 		content: text,
 		duration: 5000,
@@ -50,7 +50,7 @@ const {
 	saveSetting,
 	requestCode,
 	login,
-} = useAppController(notify);
+} = useAppController(showToast);
 </script>
 
 <template>

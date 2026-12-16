@@ -73,6 +73,10 @@ export type AppStatus = {
 
 export type AppNoticeKind = 'success' | 'error' | 'info' | 'warning';
 export type AppNotifier = (kind: AppNoticeKind, text: string) => void;
+export type AppNotification = {
+	kind: AppNoticeKind;
+	message: string;
+};
 
 export type LogRecord = {
 	id: string;

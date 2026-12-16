@@ -12,7 +12,7 @@ use uu_control::ControlConfig;
 
 use crate::account;
 use crate::config::{build_runtime_config, load_settings};
-use crate::events::AppEvent;
+use crate::events::{AppEvent, AppNotification, AppNotificationKind};
 
 pub struct AppCore {
     pub(crate) account_state: Mutex<AccountState>,
@@ -254,12 +254,17 @@ impl AppCore {
 }
 
 fn publish_accelerator_event(events: &broadcast::Sender<AppEvent>, event: EngineEvent) {
-    let event = match event {
-        EngineEvent::TunFailed(message) => AppEvent::TunFailed(message),
-        EngineEvent::ProxyFailed(message) => AppEvent::ProxyFailed(message),
-        _ => AppEvent::StatusChanged,
+    let notification = match event {
+        EngineEvent::Failed(message) => Some((
+            AppNotificationKind::Error,
+            format!("Acceleration engine failed: {message}"),
+        )),
+        _ => None,
     };
-    let _ = events.send(event);
+    let _ = events.send(AppEvent::StatusChanged);
+    if let Some((kind, message)) = notification {
+        let _ = events.send(AppEvent::Notification(AppNotification { kind, message }));
+    }
 }
 
 #[cfg(test)]

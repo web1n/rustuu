@@ -3,10 +3,9 @@ import {
 	invokeTauri,
 	isTauriRuntime,
 	listenForStatusChanges,
+	listenForAppNotifications,
 	listenForSettingsRequests,
 	listenForAboutRequests,
-	listenForSystemProxyFailures,
-	listenForTunFailures,
 	type TauriCommandArgs,
 	type TauriCommandName,
 	type TauriCommandResult,
@@ -15,6 +14,7 @@ import { useCatalog } from './useCatalog';
 import { useAccountActions } from './useAccountActions';
 import { createStatusRefreshScheduler } from './statusRefresh';
 import type {
+	AppNotification,
 	AppNotifier,
 	AppSettings,
 	AppStatus,
@@ -40,7 +40,7 @@ type Operation = 'idle' | 'starting' | 'stopping';
 const ACCELERATION_OPERATION_TIMEOUT_MS = 5_000;
 const STATUS_REFRESH_DEBOUNCE_MS = 50;
 
-export function useAppController(notify: AppNotifier) {
+export function useAppController(showToast: AppNotifier) {
 	const inTauri = isTauriRuntime();
 	const status = ref<AppStatus>(previewStatus);
 	const settings = ref<AppSettings>({});
@@ -57,8 +57,11 @@ export function useAppController(notify: AppNotifier) {
 	let statusListener: Promise<() => void> | undefined;
 	let aboutRequestListener: Promise<() => void> | undefined;
 	let settingsRequestListener: Promise<() => void> | undefined;
-	let tunFailureListener: Promise<() => void> | undefined;
-	let systemProxyFailureListener: Promise<() => void> | undefined;
+	let notificationListener: Promise<() => void> | undefined;
+
+	function handleNotification(notification: AppNotification): void {
+		showToast(notification.kind, notification.message);
+	}
 
 	async function command<K extends TauriCommandName>(
 		name: K,
@@ -109,24 +112,21 @@ export function useAppController(notify: AppNotifier) {
 		}, ACCELERATION_OPERATION_TIMEOUT_MS);
 	}
 
-	async function readStatus(showMessage = false, reportError = true): Promise<boolean> {
+	async function readStatus(): Promise<boolean> {
 		try {
 			status.value = await command('get_status');
 			if (!status.value.is_bound) clearCatalog();
-			if (showMessage && status.value.message) notify('info', status.value.message);
 			return true;
-		} catch (error) {
-			if (reportError) notify('error', String(error));
+		} catch {
 			return false;
 		}
 	}
 
-	async function reloadCatalog(reportError = true): Promise<boolean> {
+	async function reloadCatalog(): Promise<boolean> {
 		try {
 			await loadCatalog();
 			return true;
-		} catch (error) {
-			if (reportError) notify('error', String(error));
+		} catch {
 			return false;
 		}
 	}
@@ -138,7 +138,7 @@ export function useAppController(notify: AppNotifier) {
 		busy,
 		loginBusy,
 		unbindDialogOpen,
-		notify,
+		showToast,
 		clearCatalog,
 		readStatus,
 		reloadCatalog,
@@ -155,13 +155,13 @@ export function useAppController(notify: AppNotifier) {
 			settings.value = { ...settings.value, [key]: savedValue };
 			return true;
 		} catch (error) {
-			notify('error', String(error));
 			try {
 				const currentValue = await command('get_app_setting', { key });
 				settings.value = { ...settings.value, [key]: currentValue };
 			} catch {
 				// Keep the displayed value if the individual setting cannot be reloaded.
 			}
+			showToast('error', `Failed to save setting: ${String(error)}`);
 			return false;
 		} finally {
 			settingsSaving.value = false;
@@ -173,12 +173,11 @@ export function useAppController(notify: AppNotifier) {
 		busy.value = true;
 		try {
 			status.value = await command('reconnect');
-			notify('success', 'Connection restored');
-		} catch (error) {
+			showToast('success', 'Connection restored');
+		} catch {
 			clearAccelerationTimer();
 			operation.value = 'idle';
-			notify('error', String(error));
-			await readStatus(false, false);
+			await readStatus();
 		} finally {
 			busy.value = false;
 		}
@@ -193,9 +192,9 @@ export function useAppController(notify: AppNotifier) {
 			status.value = await command('stop_acceleration');
 			settleAccelerationOperation('stopping');
 		} catch (error) {
-			notify('error', String(error));
-			await readStatus(false, false);
+			await readStatus();
 			operation.value = 'idle';
+			showToast('error', `Failed to stop acceleration: ${String(error)}`);
 		} finally {
 			busy.value = false;
 		}
@@ -217,9 +216,9 @@ export function useAppController(notify: AppNotifier) {
 			});
 			settleAccelerationOperation('starting');
 		} catch (error) {
-			notify('error', String(error));
-			await readStatus(false, false);
+			await readStatus();
 			operation.value = 'idle';
+			showToast('error', `Failed to start acceleration: ${String(error)}`);
 		}
 	}
 
@@ -236,7 +235,7 @@ export function useAppController(notify: AppNotifier) {
 	async function refreshStatusFromEvent(): Promise<void> {
 		const wasAvailable = status.value.account_service === 'available';
 		const wasStarting = status.value.acceleration.phase === 'starting';
-		if (!(await readStatus(false, false))) return;
+		if (!(await readStatus())) return;
 		if (
 			operation.value === 'starting' &&
 			(status.value.acceleration.phase !== 'idle' || wasStarting)
@@ -248,7 +247,7 @@ export function useAppController(notify: AppNotifier) {
 			operation.value = 'idle';
 		}
 		if (status.value.account_service === 'available' && (!wasAvailable || !gameCatalog.value)) {
-			await reloadCatalog(false);
+			await reloadCatalog();
 		}
 	}
 
@@ -291,9 +290,9 @@ export function useAppController(notify: AppNotifier) {
 				}),
 			);
 			settings.value = Object.fromEntries(settingValues);
-			await reloadCatalog(false);
+			await reloadCatalog();
 		} catch {
-			await readStatus(false, false);
+			await readStatus();
 		} finally {
 			busy.value = false;
 		}
@@ -313,8 +312,8 @@ export function useAppController(notify: AppNotifier) {
 	}
 
 	onMounted(() => {
-		void initialize();
 		if (inTauri) {
+			notificationListener = listenForAppNotifications(handleNotification);
 			aboutRequestListener = listenForAboutRequests(openRequestedAbout);
 			void aboutRequestListener.then(openRequestedAbout);
 			statusListener = listenForStatusChanges(scheduleStatusRefresh);
@@ -331,13 +330,8 @@ export function useAppController(notify: AppNotifier) {
 					// The main window can still be used if the tray integration is unavailable.
 				}
 			});
-			tunFailureListener = listenForTunFailures((message) => {
-				notify('error', message);
-			});
-			systemProxyFailureListener = listenForSystemProxyFailures((message) => {
-				notify('error', message);
-			});
 		}
+		void initialize();
 	});
 
 	onUnmounted(() => {
@@ -346,8 +340,7 @@ export function useAppController(notify: AppNotifier) {
 		if (statusListener) void statusListener.then((unlisten) => unlisten());
 		if (aboutRequestListener) void aboutRequestListener.then((unlisten) => unlisten());
 		if (settingsRequestListener) void settingsRequestListener.then((unlisten) => unlisten());
-		if (tunFailureListener) void tunFailureListener.then((unlisten) => unlisten());
-		if (systemProxyFailureListener) void systemProxyFailureListener.then((unlisten) => unlisten());
+		if (notificationListener) void notificationListener.then((unlisten) => unlisten());
 	});
 
 	return {

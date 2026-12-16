@@ -1,10 +1,17 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import type { AppStatus, CatalogResponse, LogRecord, SettingDefinition, SettingValue } from '../types';
+import type {
+	AppStatus,
+	AppNotification,
+	CatalogResponse,
+	LogRecord,
+	SettingDefinition,
+	SettingValue,
+} from '../types';
 
 type CommandMap = {
-	get_recent_logs: { args: { limit?: number }; result: LogRecord[] };
 	get_status: { args: undefined; result: AppStatus };
+	get_recent_logs: { args: { limit?: number }; result: LogRecord[] };
 	check_account_session: { args: undefined; result: AppStatus };
 	reconnect: { args: undefined; result: AppStatus };
 	request_verification_code: {
@@ -66,14 +73,10 @@ export function listenForLogBatches(handler: (records: LogRecord[]) => void): Pr
 	return listen<LogRecord[]>('logs-appended', (event) => handler(event.payload));
 }
 
-export function listenForTunFailures(handler: (message: string) => void): Promise<UnlistenFn> {
-	return listen<string>('tun-failed', (event) => handler(event.payload));
-}
-
-export function listenForSystemProxyFailures(
-	handler: (message: string) => void,
+export function listenForAppNotifications(
+	handler: (notification: AppNotification) => void,
 ): Promise<UnlistenFn> {
-	return listen<string>('system-proxy-failed', (event) => handler(event.payload));
+	return listen<AppNotification>('app-notification', (event) => handler(event.payload));
 }
 
 export function listenForSettingsRequests(handler: () => void): Promise<UnlistenFn> {

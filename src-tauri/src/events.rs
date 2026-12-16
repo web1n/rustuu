@@ -1,24 +1,20 @@
 use std::sync::Arc;
 
 use rustuu_app_core::{AppCore, AppEvent};
-use tauri::Emitter;
 use rustuu_logging::{LogRecord, LogStore};
+use tauri::Emitter;
 use tokio::time::{interval, Duration, MissedTickBehavior};
 
 pub(crate) fn start(state: Arc<AppCore>, app: tauri::AppHandle) {
     tauri::async_runtime::spawn(async move {
         let events = state.subscribe();
-        forward_events(events, move |event| {
-            match event {
-                AppEvent::TunFailed(message) => {
-                    let _ = app.emit("tun-failed", message);
-                }
-                AppEvent::ProxyFailed(message) => {
-                    let _ = app.emit("system-proxy-failed", message);
-                }
-                AppEvent::StatusChanged => {}
+        forward_events(events, move |event| match event {
+            AppEvent::StatusChanged => {
+                let _ = app.emit("status-changed", ());
             }
-            let _ = app.emit("status-changed", ());
+            AppEvent::Notification(notification) => {
+                let _ = app.emit("app-notification", notification);
+            }
         })
         .await;
     });
@@ -110,7 +106,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn forwards_tun_failures_with_the_diagnostic_message() {
+    async fn forwards_notifications_with_the_diagnostic_message() {
         let (events, receiver) = tokio::sync::broadcast::channel(4);
         let (emitted, mut output) = mpsc::unbounded_channel();
         let task = tokio::spawn(forward_events(receiver, move |event| {
@@ -118,7 +114,10 @@ mod tests {
         }));
 
         events
-            .send(AppEvent::TunFailed("route cleanup failed".into()))
+            .send(AppEvent::Notification(rustuu_app_core::AppNotification {
+                kind: rustuu_app_core::AppNotificationKind::Warning,
+                message: "route cleanup failed".into(),
+            }))
             .unwrap();
         drop(events);
 
@@ -128,8 +127,8 @@ mod tests {
             .unwrap();
         assert!(matches!(
             output.try_recv(),
-            Ok(AppEvent::TunFailed(message))
-                if message == "route cleanup failed"
+            Ok(AppEvent::Notification(notification))
+                if notification.message == "route cleanup failed"
         ));
         assert!(output.try_recv().is_err());
     }

@@ -11,10 +11,10 @@ type AccountActionsOptions = {
 	busy: Ref<boolean>;
 	loginBusy: Ref<boolean>;
 	unbindDialogOpen: Ref<boolean>;
-	notify: AppNotifier;
+	showToast: AppNotifier;
 	clearCatalog: () => void;
-	readStatus: (showMessage?: boolean, reportError?: boolean) => Promise<boolean>;
-	reloadCatalog: (reportError?: boolean) => Promise<boolean>;
+	readStatus: () => Promise<boolean>;
+	reloadCatalog: () => Promise<boolean>;
 };
 
 export function useAccountActions({
@@ -24,7 +24,7 @@ export function useAccountActions({
 	busy,
 	loginBusy,
 	unbindDialogOpen,
-	notify,
+	showToast,
 	clearCatalog,
 	readStatus,
 	reloadCatalog,
@@ -34,14 +34,13 @@ export function useAccountActions({
 		busy.value = true;
 		try {
 			status.value = await command('check_account_session');
-			if (!(await reloadCatalog(false))) {
-				notify('warning', 'Account refreshed, but the game catalog could not be loaded');
+			if (!(await reloadCatalog())) {
+				showToast('warning', 'Account refreshed, but the game catalog could not be loaded');
 				return;
 			}
-			notify('success', 'Account refreshed');
 		} catch (error) {
-			notify('error', String(error));
-			await readStatus(false, false);
+			showToast('error', `Account refresh failed: ${String(error)}`);
+			await readStatus();
 		} finally {
 			busy.value = false;
 		}
@@ -53,10 +52,10 @@ export function useAccountActions({
 			status.value = await command('unbind');
 			clearCatalog();
 			unbindDialogOpen.value = false;
-			notify('success', 'Logged out');
+			showToast('success', 'Logged out');
 		} catch (error) {
-			notify('error', String(error));
-			await readStatus(false, false);
+			showToast('error', `Failed to log out: ${String(error)}`);
+			await readStatus();
 		} finally {
 			busy.value = false;
 		}
@@ -66,11 +65,11 @@ export function useAccountActions({
 		busy.value = true;
 		try {
 			await command('request_verification_code', { phone, country: '86' });
-			notify('success', 'Verification code sent');
+			showToast('success', 'Verification code sent');
 			return true;
 		} catch (error) {
-			notify('error', String(error));
-			await readStatus(false, false);
+			showToast('error', `Failed to request verification code: ${String(error)}`);
+			await readStatus();
 			return false;
 		} finally {
 			busy.value = false;
@@ -86,13 +85,13 @@ export function useAccountActions({
 				country: '86',
 				code,
 			});
-			if (!(await reloadCatalog(false))) {
-				notify('warning', 'Logged in, but the game catalog could not be loaded');
+			if (!(await reloadCatalog())) {
+				showToast('warning', 'Logged in, but the game catalog could not be loaded');
 			}
 			return true;
 		} catch (error) {
-			notify('error', String(error));
-			await readStatus(false, false);
+			showToast('error', `Login failed: ${String(error)}`);
+			await readStatus();
 			return false;
 		} finally {
 			loginBusy.value = false;
@@ -103,9 +102,9 @@ export function useAccountActions({
 	async function refreshSessionAndCatalog(): Promise<void> {
 		try {
 			status.value = await command('check_account_session');
-			await reloadCatalog(false);
+			await reloadCatalog();
 		} catch {
-			await readStatus(false, false);
+			await readStatus();
 		}
 	}
 
