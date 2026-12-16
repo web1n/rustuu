@@ -19,6 +19,7 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 rustuu-app-core = { path = "../crates/app-core" }
 rustuu-common = { path = "../crates/common" }
+rustuu-logging = { path = "../crates/uu-logging" }
 serde.workspace = true
 
 [lints.rust]

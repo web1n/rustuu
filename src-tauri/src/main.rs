@@ -6,7 +6,9 @@ mod tray;
 
 use clap::Parser;
 use rustuu_app_core::{default_config_path, AppCore};
+use rustuu_logging::{initialize_global_log_store, LogCaptureLayer, LogSource};
 use tauri::Manager;
+use tracing_subscriber::prelude::*;
 use tracing_subscriber::EnvFilter;
 
 #[derive(Debug, Parser)]
@@ -35,10 +37,12 @@ fn main() {
     } else {
         EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"))
     };
-    let _ = tracing_subscriber::fmt()
-        .with_env_filter(filter)
-        .with_writer(std::io::stderr)
-        .try_init();
+    let logs = initialize_global_log_store(LogSource::Desktop);
+    let subscriber = tracing_subscriber::registry()
+        .with(filter)
+        .with(tracing_subscriber::fmt::layer().with_writer(std::io::stderr))
+        .with(LogCaptureLayer::new(logs.clone()));
+    let _ = tracing::subscriber::set_global_default(subscriber);
     let app = tauri::Builder::default()
         .runtime(tauri_runtime_wry::Wry::default())
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
@@ -99,7 +103,7 @@ fn main() {
         ])
         .build(tauri::generate_context!())
         .unwrap_or_else(|error| {
-            eprintln!("error while building rustuu: {error}");
+            tracing::error!(error = %error, "Error while building rustuu");
             std::process::exit(1);
         });
     app.run(|app, event| match event {

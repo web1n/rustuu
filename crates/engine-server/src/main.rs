@@ -2,6 +2,8 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::Parser;
+use rustuu_logging::{initialize_global_log_store, LogCaptureLayer, LogSource};
+use tracing_subscriber::prelude::*;
 use tracing_subscriber::EnvFilter;
 
 #[derive(Debug, Parser)]
@@ -22,10 +24,12 @@ fn main() -> ExitCode {
     } else {
         EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"))
     };
-    let _ = tracing_subscriber::fmt()
-        .with_env_filter(filter)
-        .with_writer(std::io::stderr)
-        .try_init();
+    let logs = initialize_global_log_store(LogSource::Engine);
+    let subscriber = tracing_subscriber::registry()
+        .with(filter)
+        .with(tracing_subscriber::fmt::layer().with_writer(std::io::stderr))
+        .with(LogCaptureLayer::new(logs));
+    let _ = tracing::subscriber::set_global_default(subscriber);
 
     match rustuu_engine::run_engine_server(&args.engine_socket) {
         Ok(()) => {
@@ -33,7 +37,7 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         Err(error) => {
-            eprintln!("engine server failed: {error}");
+            tracing::error!(error = %error, "Engine server failed");
             ExitCode::FAILURE
         }
     }

@@ -10,6 +10,7 @@ remoc.workspace = true
 rustuu-engine-ipc = { path = "../engine-ipc" }
 rustuu-accelerator-core = { path = "../accelerator-core" }
 rustuu-common = { path = "../common" }
+rustuu-logging = { path = "../uu-logging" }
 sysproxy.workspace = true
 tokio.workspace = true
 tracing.workspace = true

@@ -6,6 +6,7 @@ license.workspace = true
 
 [dependencies]
 remoc.workspace = true
+rustuu-logging = { path = "../uu-logging" }
 rustuu-common = { path = "../common" }
 serde.workspace = true
 thiserror.workspace = true

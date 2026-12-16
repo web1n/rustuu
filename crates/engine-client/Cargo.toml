@@ -8,6 +8,7 @@ license.workspace = true
 remoc.workspace = true
 rustuu-common = { path = "../common" }
 rustuu-engine-ipc = { path = "../engine-ipc" }
+rustuu-logging = { path = "../uu-logging" }
 tempfile.workspace = true
 tokio.workspace = true
 tracing.workspace = true

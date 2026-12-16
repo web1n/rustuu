@@ -4,6 +4,7 @@ members = [
     "crates/accelerator-core",
     "crates/control-client",
     "crates/engine-ipc",
+    "crates/uu-logging",
     "crates/engine-client",
     "crates/engine-server",
     "crates/app-core",

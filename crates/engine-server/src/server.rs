@@ -13,20 +13,55 @@ use crate::system_proxy::SystemProxyManager;
 use rustuu_common::AccelerationPhase;
 use rustuu_engine_ipc::api::{EngineApi, EngineApiServerShared};
 use rustuu_engine_ipc::{EngineError, EngineOptions, EngineStatus, EngineUpdate};
+use rustuu_logging::{global_log_store, LogRecord, LogStore, LOG_CAPACITY};
 use uu_control::ControlConfig;
 
 struct EngineService {
     accelerator: Mutex<Option<Arc<AcceleratorCore>>>,
     updates: rch::broadcast::Sender<EngineUpdate>,
+    logs: Arc<LogStore>,
+    log_updates: rch::broadcast::Sender<LogRecord>,
+    log_forwarder: Mutex<Option<JoinHandle<()>>>,
     event_forwarder: Mutex<Option<JoinHandle<()>>>,
     system_proxy: Mutex<Option<Arc<SystemProxyManager>>>,
 }
 
 impl EngineService {
     fn new() -> Self {
+        let logs = global_log_store();
+        let mut log_receiver = logs.subscribe();
+        let log_updates = rch::broadcast::Sender::default();
+        let forwarded_logs = log_updates.clone();
+        let log_forwarder = tokio::spawn(async move {
+            loop {
+                match log_receiver.recv().await {
+                    Ok(record) => {
+                        let receiver_count = forwarded_logs.receiver_count();
+                        let target = record.target.clone();
+                        let message = record.message.clone();
+                        if let Err(error) = forwarded_logs.send(record) {
+                            // Avoid sending this diagnostic through the same log channel,
+                            // which would recursively trigger another failed send.
+                            if receiver_count > 0 {
+                                eprintln!(
+                                    "Engine log IPC broadcast failed target={target:?} message={message:?}: {error}"
+                                );
+                            }
+                        }
+                    }
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {
+                        continue;
+                    }
+                    Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+                }
+            }
+        });
         Self {
             accelerator: Mutex::new(None),
             updates: Default::default(),
+            logs,
+            log_updates,
+            log_forwarder: Mutex::new(Some(log_forwarder)),
             event_forwarder: Mutex::new(None),
             system_proxy: Mutex::new(None),
         }
@@ -54,12 +89,25 @@ impl EngineService {
         if let Some(event_forwarder) = self.event_forwarder.lock().await.take() {
             event_forwarder.abort();
         }
+        if let Some(log_forwarder) = self.log_forwarder.lock().await.take() {
+            log_forwarder.abort();
+        }
     }
 }
 
 impl EngineApi for EngineService {
     async fn subscribe(&self) -> Result<rch::broadcast::Receiver<EngineUpdate>, EngineError> {
         Ok(self.updates.subscribe(32))
+    }
+
+    async fn subscribe_logs(
+        &self,
+    ) -> Result<(Vec<LogRecord>, rch::broadcast::Receiver<LogRecord>), EngineError> {
+        // Subscribe before taking the snapshot so records written during the
+        // snapshot are present in at least one side of the handoff.
+        let receiver = self.log_updates.subscribe(LOG_CAPACITY + 32);
+        let snapshot = self.logs.snapshot(LOG_CAPACITY);
+        Ok((snapshot, receiver))
     }
 
     async fn initialize(

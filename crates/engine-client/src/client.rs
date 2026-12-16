@@ -13,6 +13,7 @@ use uu_control::ControlConfig;
 
 use crate::api::{EngineApi, EngineApiClient, EngineError, EngineStatus, EngineUpdate};
 use crate::EngineOptions;
+use rustuu_logging::LogRecord;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
@@ -36,6 +37,8 @@ impl EngineClient {
         (
             Arc<Self>,
             rch::broadcast::Receiver<EngineUpdate>,
+            Vec<LogRecord>,
+            rch::broadcast::Receiver<LogRecord>,
             EngineStatus,
         ),
         String,
@@ -96,17 +99,18 @@ impl EngineClient {
                 };
                 *client.api.lock().await = Some(api.clone());
 
+                let (log_snapshot, logs) = call("subscribe_logs", api.subscribe_logs()).await?;
                 let updates = call("subscribe", api.subscribe()).await?;
                 let status = call(
                     "initialize",
                     api.initialize(config.cloned(), options, mixed_proxy_port),
                 )
                 .await?;
-                Ok::<_, String>((updates, status))
+                Ok::<_, String>((updates, log_snapshot, logs, status))
             } => setup,
             _ = stop_requested.changed() => Err("engine startup cancelled".to_string()),
         };
-        let (updates_rx, status) = match setup {
+        let (updates_rx, log_snapshot, logs_rx, status) = match setup {
             Ok(result) => result,
             Err(error) => {
                 client.terminate().await;
@@ -115,7 +119,7 @@ impl EngineClient {
         };
 
         tracing::info!(process_id = ?process_id, "Engine subprocess initialized");
-        Ok((client, updates_rx, status))
+        Ok((client, updates_rx, log_snapshot, logs_rx, status))
     }
 
     pub async fn snapshot(&self) -> Result<EngineStatus, String> {

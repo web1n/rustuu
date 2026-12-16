@@ -4707,6 +4707,7 @@ dependencies = [
  "clap",
  "rustuu-app-core",
  "rustuu-common",
+ "rustuu-logging",
  "serde",
  "tauri",
  "tauri-build",
@@ -4788,6 +4789,7 @@ dependencies = [
  "rustuu-accelerator-core",
  "rustuu-common",
  "rustuu-engine-ipc",
+ "rustuu-logging",
  "sysproxy",
  "tokio",
  "tracing",
@@ -4802,6 +4804,7 @@ dependencies = [
  "remoc",
  "rustuu-common",
  "rustuu-engine-ipc",
+ "rustuu-logging",
  "tempfile",
  "tokio",
  "tracing",
@@ -4814,9 +4817,21 @@ version = "0.1.0"
 dependencies = [
  "remoc",
  "rustuu-common",
+ "rustuu-logging",
  "serde",
  "thiserror 2.0.21",
  "uu-control",
+]
+
+[[package]]
+name = "rustuu-logging"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]
