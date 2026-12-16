@@ -46,9 +46,17 @@ fn main() {
         }))
         .on_window_event(tray::handle_window_event)
         .setup(move |app| {
+            #[cfg(debug_assertions)]
+            let engine_executable = std::env::current_exe().ok().map(|executable| {
+                executable.with_file_name(format!("rustuu-engine{}", std::env::consts::EXE_SUFFIX))
+            });
+            #[cfg(not(debug_assertions))]
             let engine_executable = app
                 .path()
-                .resolve("rustuu-engine", tauri::path::BaseDirectory::Resource)
+                .resolve(
+                    "resources/rustuu-engine",
+                    tauri::path::BaseDirectory::Resource,
+                )
                 .ok();
             let state =
                 AppCore::load_with_engine(default_config_path(), engine_executable, args.debug);

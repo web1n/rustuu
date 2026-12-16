@@ -34,7 +34,7 @@
       }
     },
     "resources": {
-      "resources/rustuu-engine": "rustuu-engine"
+      "resources/rustuu-engine": "resources/rustuu-engine"
     },
     "icon": [
       "icons/icon.icns",
