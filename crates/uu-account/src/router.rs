@@ -14,14 +14,8 @@ impl AccountClient {
             .ok_or_else(|| AccountError::Response("router session is missing".to_string()))?;
         let url = format!("{BASE_URL}/api/userinfo");
         let client = self.http_client_for_url(&url).await?;
-        let result = decode_json(
-            client
-                .get(url)
-                .headers(router_headers(session)?)
-                .send()
-                .await?,
-        )
-        .await?;
+        let request = client.get(url.as_str()).headers(router_headers(session)?);
+        let result = decode_json(self.send_http(request, "GET", "userinfo", &url).await?).await?;
         check_ok(&result, "userinfo")?;
         Ok(result)
     }
@@ -56,14 +50,8 @@ impl AccountClient {
             .ok_or_else(|| AccountError::Response("router session is missing".to_string()))?;
         let url = format!("{BASE_URL}/api/devices/?t={}", unix_seconds());
         let client = self.http_client_for_url(&url).await?;
-        let result = decode_json(
-            client
-                .get(url)
-                .headers(router_headers(session)?)
-                .send()
-                .await?,
-        )
-        .await?;
+        let request = client.get(url.as_str()).headers(router_headers(session)?);
+        let result = decode_json(self.send_http(request, "GET", "devices", &url).await?).await?;
         check_ok(&result, "devices")?;
         Ok(result)
     }
@@ -75,15 +63,11 @@ impl AccountClient {
             .ok_or_else(|| AccountError::Response("router session is missing".to_string()))?;
         let url = format!("{BASE_URL}/api/gamelist");
         let client = self.http_client_for_url(&url).await?;
-        let result = decode_json(
-            client
-                .get(url)
-                .query(&[("platform", platform)])
-                .headers(router_headers(session)?)
-                .send()
-                .await?,
-        )
-        .await?;
+        let request = client
+            .get(url.as_str())
+            .query(&[("platform", platform)])
+            .headers(router_headers(session)?);
+        let result = decode_json(self.send_http(request, "GET", "gamelist", &url).await?).await?;
         check_ok(&result, "game list")?;
         Ok(result)
     }

@@ -17,12 +17,8 @@ impl AccountClient {
         add_headers(&mut headers, extra_headers)?;
         let url = format!("{BASE_URL}/api/{path}");
         let client = self.http_client_for_url(&url).await?;
-        let response = client
-            .post(url)
-            .headers(headers)
-            .json(&payload)
-            .send()
-            .await?;
+        let request = client.post(url.as_str()).headers(headers).json(&payload);
+        let response = self.send_http(request, "POST", path, &url).await?;
         decode_json(response).await
     }
 
@@ -38,12 +34,8 @@ impl AccountClient {
         };
         let url = format!("{BASE_URL}/api/{path}");
         let client = self.http_client_for_url(&url).await?;
-        let response = client
-            .post(url)
-            .headers(headers)
-            .json(&payload)
-            .send()
-            .await?;
+        let request = client.post(url.as_str()).headers(headers).json(&payload);
+        let response = self.send_http(request, "POST", path, &url).await?;
         decode_json(response).await
     }
 
@@ -54,11 +46,8 @@ impl AccountClient {
     ) -> Result<Value, AccountError> {
         let url = format!("{BASE_URL}/api/{path}");
         let client = self.http_client_for_url(&url).await?;
-        let response = client
-            .post(url)
-            .headers(router_headers(session)?)
-            .send()
-            .await?;
+        let request = client.post(url.as_str()).headers(router_headers(session)?);
+        let response = self.send_http(request, "POST", path, &url).await?;
         decode_json(response).await
     }
 }
@@ -77,6 +66,11 @@ pub(crate) fn check_ok(value: &Value, action: &str) -> Result<(), AccountError> 
     if value.get("status").and_then(Value::as_str) == Some("ok") {
         Ok(())
     } else {
+        let message = ["message", "msg", "error"]
+            .iter()
+            .filter_map(|key| value.get(*key).and_then(Value::as_str))
+            .find(|message| !message.trim().is_empty())
+            .map(str::to_string);
         Err(AccountError::ApiFailure {
             action: action.to_string(),
             status: value
@@ -84,6 +78,7 @@ pub(crate) fn check_ok(value: &Value, action: &str) -> Result<(), AccountError> 
                 .and_then(Value::as_str)
                 .unwrap_or("unknown")
                 .to_string(),
+            message,
             response: value.clone(),
         })
     }

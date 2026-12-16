@@ -82,7 +82,8 @@ impl AccountClient {
             .unwrap_or_default();
         let url = format!("{base_url}/app/{path}");
         let client = self.http_client_for_url(&url).await?;
-        let response = client.post(url).headers(headers).body(body).send().await?;
+        let request = client.post(url.as_str()).headers(headers).body(body);
+        let response = self.send_http(request, "POST", path, &url).await?;
         if response.status() == reqwest::StatusCode::UNAUTHORIZED
             || response.status() == reqwest::StatusCode::FORBIDDEN
         {

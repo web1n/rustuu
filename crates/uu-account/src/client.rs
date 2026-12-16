@@ -1,6 +1,6 @@
-use reqwest::Client;
+use reqwest::{Client, RequestBuilder, Response};
 
-use crate::error::AccountError;
+use crate::error::{error_causes, AccountError};
 
 pub struct AccountClient {
     pub(crate) device_id: String,
@@ -24,6 +24,27 @@ impl AccountClient {
         uu_net::reqwest_client_for_url(builder, url)
             .await
             .map_err(AccountError::Network)
+    }
+
+    pub(crate) async fn send_http(
+        &self,
+        request: RequestBuilder,
+        method: &str,
+        path: &str,
+        url: &str,
+    ) -> Result<Response, AccountError> {
+        request.send().await.map_err(|error| {
+            let causes = error_causes(&error);
+            tracing::error!(
+                method,
+                path,
+                url,
+                error = ?error,
+                causes,
+                "UU API HTTP request failed"
+            );
+            AccountError::from(error)
+        })
     }
 
     pub fn with_router_session(mut self, session: Option<String>) -> Self {

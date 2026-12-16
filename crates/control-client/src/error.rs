@@ -51,10 +51,14 @@ impl ControlClientError {
             AccountError::ApiFailure {
                 action,
                 status,
+                message,
                 response,
             } if action == "acc mode setting" => Self::ServerFailed {
                 operation: "router_acc_mode_setting".to_string(),
-                message: format!("{action} failed: {status}"),
+                message: message.map_or_else(
+                    || format!("{action} failed with status {status}"),
+                    |message| format!("{action} failed with status {status}: {message}"),
+                ),
                 response,
             },
             error => Self::Account(error),
