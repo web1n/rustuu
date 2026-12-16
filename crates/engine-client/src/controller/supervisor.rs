@@ -1,6 +1,4 @@
-use std::sync::atomic::Ordering;
 use std::sync::Arc;
-use std::time::Duration;
 
 use remoc::rch;
 
@@ -9,52 +7,46 @@ use crate::client::EngineClient;
 use crate::controller::EngineController;
 use crate::EngineEvent;
 
-const RESTART_DELAY: Duration = Duration::from_millis(500);
-
 impl EngineController {
     pub(super) async fn supervise(self: Arc<Self>) {
-        let mut last_error: Option<String> = None;
-        let mut stop_requested = self.stop_requested.subscribe();
-        while self.started.load(Ordering::Acquire) {
-            let connection = self.connect().await;
-            match connection {
-                Ok((client, mut updates, status)) => {
-                    if !self.started.load(Ordering::Acquire) {
-                        client.shutdown().await;
-                        client.wait_for_exit().await;
-                        break;
-                    }
-                    self.apply_status(status);
-                    let _ = self.events.send(EngineEvent::StatusChanged);
-                    tracing::info!("engine subprocess connected");
+        let connection = self.connect().await;
+        let (client, mut updates, status) = match connection {
+            Ok(connection) => connection,
+            Err(error) => {
+                self.set_disconnected();
+                if self.started.load(std::sync::atomic::Ordering::Acquire) {
+                    self.startup_error.send_replace(Some(error.clone()));
+                    tracing::error!(error = %error, "Engine subprocess could not be started");
+                    let _ = self.events.send(EngineEvent::Failed(error));
+                }
+                self.started
+                    .store(false, std::sync::atomic::Ordering::Release);
+                return;
+            }
+        };
 
-                    let disconnect = self.forward_events(&client, &mut updates).await;
-                    self.process.send_replace(None);
-                    if !self.started.load(Ordering::Acquire) {
-                        break;
-                    }
-                    self.set_disconnected();
-                    let _ = self.events.send(EngineEvent::Failed(disconnect.clone()));
-                    client.terminate().await;
-                    last_error = Some(disconnect);
-                }
-                Err(error) => {
-                    if !self.started.load(Ordering::Acquire) {
-                        break;
-                    }
-                    self.set_disconnected();
-                    if last_error.as_deref() != Some(error.as_str()) {
-                        tracing::warn!(%error, "engine subprocess could not be started");
-                        let _ = self.events.send(EngineEvent::Failed(error.clone()));
-                        last_error = Some(error);
-                    }
-                }
-            }
-            tokio::select! {
-                _ = stop_requested.changed() => break,
-                _ = tokio::time::sleep(RESTART_DELAY) => {}
-            }
+        if !self.started.load(std::sync::atomic::Ordering::Acquire) {
+            client.shutdown().await;
+            client.wait_for_exit().await;
+            return;
         }
+        self.startup_error.send_replace(None);
+        self.apply_status(status);
+        let _ = self.events.send(EngineEvent::StatusChanged);
+        tracing::info!("Engine subprocess connected");
+
+        let disconnect = self.forward_events(&client, &mut updates).await;
+        self.process.send_replace(None);
+        if !self.started.load(std::sync::atomic::Ordering::Acquire) {
+            return;
+        }
+        self.set_disconnected();
+        self.startup_error.send_replace(Some(disconnect.clone()));
+        tracing::error!(error = %disconnect, "Engine IPC connection ended");
+        let _ = self.events.send(EngineEvent::Failed(disconnect));
+        client.terminate().await;
+        self.started
+            .store(false, std::sync::atomic::Ordering::Release);
     }
 
     async fn connect(

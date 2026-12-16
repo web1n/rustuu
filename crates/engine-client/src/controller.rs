@@ -23,6 +23,7 @@ pub struct EngineController {
     pub(super) debug: bool,
     pub(super) executable: Result<PathBuf, String>,
     pub(super) process: watch::Sender<Option<Arc<EngineClient>>>,
+    pub(super) startup_error: watch::Sender<Option<String>>,
     pub(super) snapshot: watch::Sender<EngineSnapshot>,
     pub(super) events: broadcast::Sender<EngineEvent>,
     pub(super) reconnecting: AtomicBool,
@@ -50,6 +51,7 @@ impl EngineController {
         debug: bool,
     ) -> Arc<Self> {
         let (process, _) = watch::channel(None);
+        let (startup_error, _) = watch::channel(None);
         let (snapshot, _) = watch::channel(EngineSnapshot::default());
         let (events, _) = broadcast::channel(32);
         let (stop_requested, _) = watch::channel(false);
@@ -73,6 +75,7 @@ impl EngineController {
             debug,
             executable,
             process,
+            startup_error,
             snapshot,
             events,
             reconnecting: AtomicBool::new(false),
@@ -91,6 +94,7 @@ impl EngineController {
             return;
         }
         self.stop_requested.send_replace(false);
+        self.startup_error.send_replace(None);
         tracing::info!("Starting engine controller");
         let controller = self.clone();
         let supervisor = tokio::spawn(async move {
@@ -129,18 +133,29 @@ impl EngineController {
 
     pub(super) async fn wait_for_client(&self) -> Result<Arc<EngineClient>, String> {
         let mut process = self.process.subscribe();
+        let mut startup_error = self.startup_error.subscribe();
         tokio::time::timeout(CLIENT_START_TIMEOUT, async {
             loop {
                 if let Some(client) = process.borrow().clone() {
                     return Ok(client);
                 }
-                if !self.started.load(Ordering::Acquire) {
-                    return Err("engine controller is not running".to_string());
+                if let Some(error) = startup_error.borrow().clone() {
+                    return Err(error);
                 }
-                process
-                    .changed()
-                    .await
-                    .map_err(|_| "engine process channel closed".to_string())?;
+                if !self.started.load(Ordering::Acquire) {
+                    return Err(startup_error
+                        .borrow()
+                        .clone()
+                        .unwrap_or_else(|| "engine controller is not running".to_string()));
+                }
+                tokio::select! {
+                    changed = process.changed() => {
+                        changed.map_err(|_| "engine process channel closed".to_string())?;
+                    }
+                    changed = startup_error.changed() => {
+                        changed.map_err(|_| "engine startup status channel closed".to_string())?;
+                    }
+                }
             }
         })
         .await

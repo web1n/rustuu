@@ -1,4 +1,5 @@
 use std::sync::atomic::Ordering;
+use std::sync::Arc;
 
 use crate::controller::EngineController;
 use crate::EngineEvent;
@@ -10,7 +11,10 @@ impl EngineController {
         client.request_bound_check().await
     }
 
-    pub async fn reconnect(&self) -> Result<(), String> {
+    pub async fn reconnect(self: &Arc<Self>) -> Result<(), String> {
+        if self.process.borrow().is_none() {
+            self.start();
+        }
         self.reconnecting.store(true, Ordering::Release);
         let _ = self.events.send(EngineEvent::Reconnecting);
         let client = match self.wait_for_client().await {
@@ -33,6 +37,7 @@ impl EngineController {
                     self.apply_status(status);
                 }
                 self.reconnecting.store(false, Ordering::Release);
+                tracing::error!(error = %error, "Engine reconnect failed");
                 let _ = self.events.send(EngineEvent::Failed(error.clone()));
                 Err(error)
             }
