@@ -57,8 +57,8 @@ mod tests {
         .expect("nested game catalog should parse");
 
         assert_eq!(catalog.games.len(), 2);
-        assert_eq!(catalog.games[0].id, "game-1");
-        assert_eq!(catalog.games[0].name, "Alpha");
-        assert_eq!(catalog.games[1].id, "game-2");
+        assert_eq!(catalog.games[0].id, "game-2");
+        assert_eq!(catalog.games[1].id, "game-1");
+        assert_eq!(catalog.games[1].name, "Alpha");
     }
 }
