@@ -33,9 +33,15 @@ impl ControlConnection {
                 tracing::debug!(body_len = frame.body.len(), "Received EchoReply");
                 Ok(ControlEvent::EchoReply)
             }
-            Some(MessageType::Acc) => self.process_acc(&frame).await,
+            Some(MessageType::Acc) => {
+                tracing::info!(body_len = frame.body.len(), "Received Acc");
+                self.process_acc(&frame).await
+            }
             Some(MessageType::BoundUser) => self.process_bound_user(&frame),
-            Some(MessageType::StopAcc) => self.process_stop_acc(&frame),
+            Some(MessageType::StopAcc) => {
+                tracing::info!(body_len = frame.body.len(), "Received StopAcc");
+                self.process_stop_acc(&frame)
+            }
             Some(MessageType::CheckBoundReply) => {
                 let bound = self.update_bound(&frame)?;
                 tracing::debug!(bound, "Received CheckBoundReply");
@@ -79,7 +85,7 @@ impl ControlConnection {
 
     fn process_stop_acc(&mut self, frame: &Frame) -> Result<ControlEvent, ControlError> {
         let device_mac = AccSnapshot::stop_device_mac(&frame.body)?;
-        tracing::debug!(device_mac = ?device_mac, "received StopAcc");
+        tracing::debug!(device_mac = ?device_mac, "Parsed StopAcc");
         if let Some(error) = device_mac_error(&self.virtual_device.mac, device_mac.as_deref()) {
             tracing::warn!(error, "Ignoring StopAcc for another device");
             return Ok(ControlEvent::Unknown(frame.message_type));
@@ -118,7 +124,7 @@ fn log_acc_snapshot(snapshot: &AccSnapshot, body_len: usize) {
         update_sni_rule_count = update_sni_rules.len(),
         update_sni_rules = ?update_sni_rules,
         body_len,
-        "received Acc"
+        "Parsed Acc snapshot"
     );
 }
 

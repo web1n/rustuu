@@ -302,6 +302,15 @@ async fn publish_engine_event(
     updates: &rch::broadcast::Sender<EngineUpdate>,
     event: AcceleratorEvent,
 ) -> bool {
+    match &event {
+        AcceleratorEvent::TunFailed(message) => {
+            tracing::warn!(error = %message, "TUN setup failed")
+        }
+        AcceleratorEvent::ProxyFailed(message) => {
+            tracing::warn!(error = %message, "System proxy setup failed")
+        }
+        _ => {}
+    }
     updates
         .send(engine_update(accelerator, event).await)
         .is_ok()

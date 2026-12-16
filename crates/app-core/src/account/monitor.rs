@@ -38,7 +38,10 @@ async fn run_session_monitor(app: Arc<AppCore>, cancel: CancellationToken) {
                     _ = cancel.cancelled() => break,
                     result = check => {
                         if let Err(error) = result {
-                            tracing::warn!(error = %error, "Periodic account session check failed");
+                            tracing::warn!(
+                                error = %error,
+                                "Periodic account session check failed"
+                            );
                         }
                     }
                 }

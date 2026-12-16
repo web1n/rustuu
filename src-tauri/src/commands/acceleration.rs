@@ -7,16 +7,14 @@ use rustuu_common::AppStatus;
 pub(crate) async fn stop_acceleration(
     state: tauri::State<'_, Arc<AppCore>>,
 ) -> Result<AppStatus, String> {
-    state
-        .inner()
-        .stop_acceleration()
-        .await
-        .map_err(|error| error.to_string())?;
-    state
-        .inner()
-        .status()
-        .await
-        .map_err(|error| error.to_string())
+    if let Err(error) = state.inner().stop_acceleration().await {
+        tracing::error!(error = %error, "Failed to stop acceleration");
+        return Err(error.to_string());
+    }
+    state.inner().status().await.map_err(|error| {
+        tracing::error!(error = %error, "Failed to read status after stopping acceleration");
+        error.to_string()
+    })
 }
 
 #[tauri::command]
@@ -26,14 +24,16 @@ pub(crate) async fn start_acceleration(
     zone_id: String,
     server_id: Option<String>,
 ) -> Result<AppStatus, String> {
-    state
+    if let Err(error) = state
         .inner()
         .start_acceleration(game_id, zone_id, server_id)
         .await
-        .map_err(|error| error.to_string())?;
-    state
-        .inner()
-        .status()
-        .await
-        .map_err(|error| error.to_string())
+    {
+        tracing::error!(error = %error, "Failed to start acceleration");
+        return Err(error.to_string());
+    }
+    state.inner().status().await.map_err(|error| {
+        tracing::error!(error = %error, "Failed to read status after starting acceleration");
+        error.to_string()
+    })
 }

@@ -144,7 +144,7 @@ pub(crate) async fn run_session(
                             break;
                         }
                         task_state.updates.send_replace(());
-                        tracing::debug!("live Acc session cleared");
+                        tracing::info!("Live Acc session stopped");
                     }
                     Ok(ControlEvent::BoundChanged(bound)) => {
                         *task_state.bound.write().await = Some(bound);

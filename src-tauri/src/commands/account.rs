@@ -9,11 +9,20 @@ pub(crate) async fn request_verification_code(
     phone: String,
     country: String,
 ) -> Result<(), String> {
-    state
+    match state
         .inner()
         .request_verification_code(&phone, &country)
         .await
-        .map_err(|error| error.to_string())
+    {
+        Ok(()) => {
+            tracing::info!("Verification code sent");
+            Ok(())
+        }
+        Err(error) => {
+            tracing::error!(error = %error, "Failed to request verification code");
+            Err(error.to_string())
+        }
+    }
 }
 
 #[tauri::command]
@@ -23,28 +32,25 @@ pub(crate) async fn login_and_bind(
     country: String,
     code: String,
 ) -> Result<AppStatus, String> {
-    state
-        .inner()
-        .login_and_bind(&phone, &country, &code)
-        .await
-        .map_err(|error| error.to_string())?;
-    state
-        .inner()
-        .status()
-        .await
-        .map_err(|error| error.to_string())
+    if let Err(error) = state.inner().login_and_bind(&phone, &country, &code).await {
+        tracing::error!(error = %error, "Login failed");
+        return Err(error.to_string());
+    }
+    state.inner().status().await.map_err(|error| {
+        tracing::error!(error = %error, "Failed to read status after login");
+        error.to_string()
+    })
 }
 
 #[tauri::command]
 pub(crate) async fn unbind(state: tauri::State<'_, Arc<AppCore>>) -> Result<AppStatus, String> {
-    state
-        .inner()
-        .unbind()
-        .await
-        .map_err(|error| error.to_string())?;
-    state
-        .inner()
-        .status()
-        .await
-        .map_err(|error| error.to_string())
+    if let Err(error) = state.inner().unbind().await {
+        tracing::error!(error = %error, "Failed to log out");
+        return Err(error.to_string());
+    }
+    tracing::info!("Logged out");
+    state.inner().status().await.map_err(|error| {
+        tracing::error!(error = %error, "Failed to read status after logout");
+        error.to_string()
+    })
 }

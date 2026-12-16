@@ -86,8 +86,10 @@ pub(super) async fn handle_acc_update(
         *mainlinks = clients;
         tracing::info!(
             nodes = mainlinks.len(),
+            game = ?snapshot.game,
+            zone = ?snapshot.zone,
             elapsed_ms = started_at.elapsed().as_millis() as u64,
-            "live Acc sessions ready"
+            "Acceleration started"
         );
     } else {
         task_state.clear_acceleration();

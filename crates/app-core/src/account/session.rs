@@ -114,7 +114,10 @@ impl AppCore {
                         self.clear_account_state(control).await?
                     }
                     Err(error) => {
-                        tracing::warn!(error = %error, "Saved game selection refresh failed")
+                        tracing::warn!(
+                            error = %error,
+                            "Saved game selection refresh failed"
+                        )
                     }
                 }
             }

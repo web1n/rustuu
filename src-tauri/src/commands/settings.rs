@@ -41,10 +41,13 @@ pub(crate) async fn update_app_setting(
     key: String,
     value: SettingData,
 ) -> Result<SettingData, String> {
-    state
-        .update_setting(&key, value)
-        .await
-        .map_err(|error| error.to_string())
+    match state.update_setting(&key, value).await {
+        Ok(value) => Ok(value),
+        Err(error) => {
+            tracing::error!(setting = %key, error = %error, "Failed to save setting");
+            Err(error.to_string())
+        }
+    }
 }
 
 #[tauri::command]
